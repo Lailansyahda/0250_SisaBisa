@@ -1,27 +1,13 @@
 package com.example.sisabisa.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Kitchen
-import androidx.compose.material.icons.filled.Logout
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,64 +19,184 @@ private val HomeGreen = Color(0xFF347A45)
 private val HomeMuted = Color(0xFF718075)
 
 @Composable
-fun HomeScreen(onLogoutClick: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFFF8FAF6)).padding(22.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+private fun HomeFeature(
+    title: String,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        )
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                icon,
+                null,
+                tint = HomeGreen,
+                modifier = Modifier.size(28.dp)
+            )
+
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp)
+            ) {
+                Text(
+                    title,
+                    color = Color(0xFF203126),
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    description,
+                    color = HomeMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            Icon(
+                Icons.Default.ChevronRight,
+                null,
+                tint = HomeMuted
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(
+    onLogoutClick: () -> Unit,
+    onStockClick: () -> Unit,
+    onExpiryClick: () -> Unit,
+    onRecipeClick: () -> Unit,
+    onFavoriteClick: () -> Unit,
+    onShoppingClick: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF8FAF6))
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+
+        // HEADER
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(Modifier.weight(1f)) {
-                Text("SisaBisa", color = HomeGreen, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "SisaBisa",
+                    color = HomeGreen,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold
+                )
+
                 Text("Beranda", color = HomeMuted)
             }
+
             IconButton(onClick = onLogoutClick) {
-                Icon(Icons.Default.Logout, contentDescription = "Logout", tint = HomeGreen)
+                Icon(
+                    Icons.Default.Logout,
+                    "Keluar",
+                    tint = HomeGreen
+                )
             }
         }
+
+        // WELCOME CARD
         Card(
-            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF3E8))
+            colors = CardDefaults.cardColors(
+                containerColor = Color(0xFFEAF3E8)
+            )
         ) {
             Column(Modifier.padding(20.dp)) {
-                Icon(Icons.Default.Spa, contentDescription = null, tint = HomeGreen)
-                Spacer(Modifier.height(12.dp))
-                Text("Halo, Sobat SisaBisa!", style = MaterialTheme.typography.titleLarge, color = Color(0xFF203126), fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("Yuk, mulai kelola bahan makanan dengan lebih bijak dan kurangi makanan yang terbuang.", color = Color(0xFF526456))
+                Icon(
+                    Icons.Default.Spa,
+                    null,
+                    tint = HomeGreen
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    "Halo, Sobat SisaBisa!",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color(0xFF203126),
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    "Kelola bahan makanan, pantau kedaluwarsa, " +
+                            "dan kurangi makanan terbuang.",
+                    color = Color(0xFF526456)
+                )
             }
         }
-        Text("Perjalananmu dimulai di sini", style = MaterialTheme.typography.titleMedium, color = Color(0xFF203126))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
-        ) {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Icon(Icons.Default.Kitchen, contentDescription = null, tint = HomeGreen)
-                Column {
-                    Text("Siapkan daftar bahanmu", fontWeight = FontWeight.SemiBold, color = Color(0xFF203126))
-                    Text("Fitur manajemen stok akan dibuat pada tahap berikutnya.", color = HomeMuted, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Progress Week 11", color = HomeGreen, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("Welcome, Login, Register, Home, dan navigasi dasar sudah tersedia.", color = HomeMuted)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Button(
+
+        Text(
+            "Fitur SisaBisa",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color(0xFF203126),
+            fontWeight = FontWeight.Bold
+        )
+
+        HomeFeature(
+            "Bahan & Stok",
+            "Catat dan kelola persediaan bahan",
+            Icons.Default.Kitchen,
+            onStockClick
+        )
+
+        HomeFeature(
+            "Pemantauan Kedaluwarsa",
+            "Pantau bahan yang perlu segera digunakan",
+            Icons.Default.Event,
+            onExpiryClick
+        )
+
+        HomeFeature(
+            "Resep",
+            "Temukan inspirasi masakan",
+            Icons.Default.Restaurant,
+            onRecipeClick
+        )
+
+        HomeFeature(
+            "Favorit",
+            "Lihat resep yang disimpan",
+            Icons.Default.Favorite,
+            onFavoriteClick
+        )
+
+        HomeFeature(
+            "Daftar Belanja",
+            "Catat kebutuhan belanja dapur",
+            Icons.Default.ShoppingCart,
+            onShoppingClick
+        )
+
+        Text(
+            "Week 12 • Data demo lokal",
+            color = HomeMuted,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+
+        OutlinedButton(
             onClick = onLogoutClick,
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = HomeGreen)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text("Keluar")
         }
