@@ -1,52 +1,28 @@
-## Progress Week 9 - Merancang SRS
-<img width="1366" height="720" alt="Screenshot 2026-11-19 180732" src="https://github.com/user-attachments/assets/f3201c5f-e1c6-4074-a5a0-6d7e5b489cde" />
-Link Dokumen : https://1drv.ms/w/c/152799e35740c397/IQCP3GFHNuqFR5MwPCqPk8c9AbvDls6kjaOe5o_jFBIHDqQ?e=KoHL6J
+## Progress Mingguan (Weekly Progress)
 
-## Progress Week 10 - Project Setup
-Melakukan setup awal project aplikasi SisaBisa menggunakan Kotlin dan Jetpack Compose. Tahap ini mencakup konfigurasi dependency, pengaturan resource aplikasi, serta pembuatan tema dasar untuk mendukung pengembangan antarmuka
-### Pekerjaan yang telah dilakukan : 
-a.Setup project Android menggunakan Kotlin dan Jetpack Compose.
+Berikut adalah linimasa pengembangan proyek akhir SisaBisa yang direkonstruksi berdasarkan riwayat git commit:
 
-b.Konfigurasi dependency pada app/build.gradle.kts.
+📅 **Minggu 1 (19 November 2026)**
+- **Perancangan SRS** (`3729737`, `78d8ec1`): Penyusunan dokumen Software Requirements Specification (SRS) yang mencakup analisis kebutuhan sistem, kebutuhan fungsional dan nonfungsional, serta fitur utama aplikasi SisaBisa sebagai acuan pengembangan proyek.
 
-c.Mengatur versi library menggunakan gradle/libs.versions.toml.
+📅 **Minggu 2 (21 November 2026)**
+- **Inisialisasi & Setup Project** (`376a9b9`, `448b304`): Setup proyek Android menggunakan Kotlin dan Jetpack Compose, konfigurasi dependency pada `app/build.gradle.kts`, serta pengaturan version catalog untuk mengelola versi library yang digunakan.
+- **Resource & Tema Aplikasi** (`0315ca9`, `cce50a2`, `01058b0`, `3319150`, `ece9097`): Pembuatan resource string, dimensi, dan warna aplikasi, serta konfigurasi tema Material 3 dan tipografi sebagai dasar tampilan antarmuka SisaBisa.
+- **Dokumentasi Project Setup** (`0e3c0d6`): Penambahan dokumentasi progress Week 10 pada README.
 
-d.Membuat colors.xml untuk konfigurasi warna aplikasi.
+📅 **Minggu 3 (29 November 2026)**
+- **Sistem Autentikasi** (`83ddea9`): Pembuatan Welcome Screen, Login Screen, dan Register Screen, termasuk form input serta validasi sederhana untuk simulasi proses masuk dan pendaftaran pengguna.
+- **Dashboard & Navigasi** (`20697d6`, `9934ea0`, `8b5fbda`): Pembuatan Home Screen sebagai halaman utama setelah pengguna masuk, penambahan tombol Logout, serta implementasi navigasi antarhalaman menggunakan Navigation Compose.
+- **Konfigurasi Build Project** (`e9e80c0`, `c815176`, `cc1a1cf`): Penyesuaian konfigurasi Gradle dan version catalog untuk mendukung kebutuhan pengembangan aplikasi.
+- **Dokumentasi UI Dasar** (`90b7432`): Pembaruan README untuk mencatat progress implementasi UI dasar aplikasi pada Week 11.
 
-e.Membuat strings.xml untuk menyimpan teks aplikasi.
-
-f.Membuat dimens.xml untuk mengatur ukuran dan spacing.
-
-g.Membuat Theme.kt untuk konfigurasi tema Material 3.
-
-h.Membuat Type.kt untuk konfigurasi tipografi.
-
-<img width="1366" height="720" alt="Screenshot 2026-11-21 204715" src="https://github.com/user-attachments/assets/75953839-9744-41a3-aa55-3efb5e581e7c" />
-
-## Progress Week 11 - Implementasi UI Dasar Aplikasi
-Melakukan pengembangan antarmuka pengguna (UI) dasar aplikasi SisaBisa menggunakan Kotlin dan Jetpack Compose. Tahap ini berfokus pada pembuatan halaman awal aplikasi serta halaman autentikasi pengguna sebagai fondasi sebelum pengembangan fitur utama.
-### Pekerjaan yang telah dilakukan:
-a. Membuat Welcome Screen sebagai halaman pembuka aplikasi SisaBisa.
-
-b. Membuat Login Screen sebagai halaman masuk pengguna.
-
-c. Membuat Register Screen sebagai halaman pendaftaran akun baru.
-
-d. Membuat Home Screen sebagai halaman utama setelah pengguna masuk.
-
-e. Mengimplementasikan navigasi antarhalaman, mulai dari Welcome Screen menuju Login atau Register, kemudian menuju Home Screen.
-
-f. Menambahkan validasi input sederhana pada form Login dan Register.
-
-g. Menambahkan tombol Logout untuk kembali ke halaman awal.
-
-h. Menggunakan data simulasi (dummy data) untuk pengujian tampilan dan alur navigasi.
-
-i. Menyiapkan struktur UI sebagai dasar pengembangan fitur-fitur utama pada minggu berikutnya.
-
-Catatan: Pada tahap Week 11, fitur autentikasi masih berupa simulasi dan belum terhubung dengan database maupun backend.
-
-<img width="1361" height="715" alt="Screenshot 2026-11-29 012203" src="https://github.com/user-attachments/assets/89bc056c-6528-4fc7-b01a-b40e78c6a760" />
-<img width="1361" height="715" alt="image" src="https://github.com/user-attachments/assets/b816c0ad-a45c-4bce-af50-b3978dde76e4" />
-<img width="1361" height="715" alt="image" src="https://github.com/user-attachments/assets/19531142-a43e-48ab-9e76-b26c12a1f7e8" />
-<img width="1361" height="715" alt="image" src="https://github.com/user-attachments/assets/aad4512f-170f-46c5-94c0-2165f7aaad5e" />
+📅 **Minggu 4 (5 Desember 2026)**
+- **Manajemen Bahan & Stok** (`879203d`, `92b7d9b`, `288f5d9`): Implementasi halaman pengelolaan bahan makanan yang menampilkan nama bahan, jumlah, satuan, kategori, dan tanggal kedaluwarsa, serta fitur tambah, ubah, hapus, dan pencarian data bahan.
+- **Pemantauan Kedaluwarsa** (`879203d`, `288f5d9`): Pembuatan halaman pemantauan bahan makanan berdasarkan tanggal kedaluwarsa untuk membantu pengguna mengetahui bahan yang perlu segera digunakan.
+- **Manajemen Resep** (`879203d`, `4577dda`, `358da2d`): Pembuatan halaman daftar resep, pencarian resep, dan detail resep yang menampilkan deskripsi, daftar bahan, serta langkah-langkah memasak.
+- **Manajemen Favorit** (`879203d`, `288f5d9`): Implementasi fitur penambahan dan penghapusan resep favorit serta halaman daftar resep yang telah disimpan pengguna.
+- **Catatan Pribadi Resep** (`288f5d9`): Penambahan pengelolaan catatan pribadi pada resep favorit agar pengguna dapat menulis, mengubah, dan menyimpan catatan untuk resep yang disukai.
+- **Manajemen Daftar Belanja** (`879203d`, `7aadf61`, `288f5d9`): Implementasi fitur tambah, ubah, hapus, dan pencarian item belanja, serta aksi menandai item sebagai sudah dibeli.
+- **Model & Repository Data** (`92b7d9b`, `4577dda`, `7aadf61`, `358da2d`): Pembuatan model data Ingredient, Recipe, dan ShoppingItem serta DummyRepository sebagai penyedia data awal bahan makanan, resep, dan daftar belanja.
+- **Navigasi Fitur Aplikasi** (`2c07bb7`, `100613b`, `07d3314`): Integrasi halaman stok, kedaluwarsa, resep, favorit, dan daftar belanja ke dalam navigasi aplikasi serta penambahan menu fitur pada Home Screen.
+- **Konfigurasi UI & Emulator** (`7149f38`, `ff5d58c`, `e96da41`): Penyesuaian dependency Material Icons Extended untuk kebutuhan ikon antarmuka serta penambahan konfigurasi Device Manager Android Studio untuk pengujian aplikasi.
