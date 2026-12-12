@@ -26,3 +26,14 @@ Berikut adalah linimasa pengembangan proyek akhir SisaBisa yang direkonstruksi b
 - **Model & Repository Data** (`92b7d9b`, `4577dda`, `7aadf61`, `358da2d`): Pembuatan model data Ingredient, Recipe, dan ShoppingItem serta DummyRepository sebagai penyedia data awal bahan makanan, resep, dan daftar belanja.
 - **Navigasi Fitur Aplikasi** (`2c07bb7`, `100613b`, `07d3314`): Integrasi halaman stok, kedaluwarsa, resep, favorit, dan daftar belanja ke dalam navigasi aplikasi serta penambahan menu fitur pada Home Screen.
 - **Konfigurasi UI & Emulator** (`7149f38`, `ff5d58c`, `e96da41`): Penyesuaian dependency Material Icons Extended untuk kebutuhan ikon antarmuka serta penambahan konfigurasi Device Manager Android Studio untuk pengujian aplikasi.
+
+📅 **Minggu 5 (12 Desember 2026)** 
+- **Inisialisasi Backend** (`24ae54c`): Persiapan proyek backend menggunakan Node.js dan Express.js, termasuk konfigurasi struktur folder, dependency, dan server untuk mendukung pengembangan API aplikasi SisaBisa.
+- **Konfigurasi Database Cloud** (`24ae54c`): Pembuatan database PostgreSQL menggunakan Supabase serta konfigurasi koneksi database antara backend dan database cloud.
+- **Implementasi Struktur Database** (`24ae54c`): Pembuatan empat tabel utama, yaitu `users`, `ingredients`, `favorite_recipes`, dan `shopping_items`, sesuai dengan rancangan database pada SRS.
+- **Implementasi API Registrasi** (`24ae54c`): Pembuatan endpoint registrasi pengguna dengan validasi data dan penyimpanan password dalam bentuk hash ke database.
+- **Implementasi API Login** (`24ae54c`): Pembuatan endpoint login dengan proses verifikasi email dan password serta pemberian token autentikasi kepada pengguna.
+- **Implementasi JWT Authentication** (`24ae54c`): Penerapan Access Token dan Refresh Token untuk autentikasi pengguna, termasuk middleware untuk memeriksa validitas Access Token sebelum pengguna mengakses endpoint yang dilindungi.
+- **Implementasi Endpoint Profil Pengguna** (`24ae54c`): Pembuatan endpoint `GET /api/auth/me` untuk mengambil informasi pengguna yang sedang login berdasarkan identitas pada Access Token.
+- **Implementasi Refresh Access Token** (`24ae54c`): Pembuatan endpoint `POST /api/auth/refresh` untuk menghasilkan Access Token baru menggunakan Refresh Token ketika Access Token sebelumnya sudah tidak berlaku.
+- **Pengujian Backend** (`24ae54c`): Pengujian koneksi database, registrasi, login, autentikasi token, pengambilan profil pengguna, dan proses refresh Access Token untuk memastikan endpoint autentikasi berjalan sesuai kebutuhan.
