@@ -39,7 +39,6 @@ Berikut adalah linimasa pengembangan proyek akhir SisaBisa yang direkonstruksi b
 - **Pengujian Backend** (`24ae54c`): Pengujian koneksi database, registrasi, login, autentikasi token, pengambilan profil pengguna, dan proses refresh Access Token untuk memastikan endpoint autentikasi berjalan sesuai kebutuhan.
 
 📅 **Minggu 6 (19 Desember 2026)**
-
 - **Implementasi CRUD Manajemen Bahan Makanan** (`1307814`): Pengembangan endpoint API untuk mengelola data bahan makanan (*ingredients*), meliputi penambahan, pengambilan, pengubahan, penghapusan, dan pencarian data bahan berdasarkan pengguna yang sedang login.
 - **Otomatisasi Daftar Belanja Berdasarkan Stok** (`54343e3`): Penambahan mekanisme otomatis untuk memasukkan bahan makanan ke daftar belanja ketika jumlah stok bahan mencapai nol, sehingga pengguna dapat mengetahui bahan yang perlu dibeli kembali.
 - **Implementasi CRUD Daftar Belanja** (`5ee0671`): Pengembangan endpoint API untuk mengelola daftar belanja (*shopping list*), meliputi penambahan, pengambilan, pengubahan, penghapusan, dan pencarian item belanja.
