@@ -4,6 +4,7 @@ require('dotenv').config();
 
 const pool = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
+const ingredientRoutes = require("./routes/ingredientRoutes");
 
 const app = express();
 
@@ -38,6 +39,8 @@ app.get('/db-test', async (req, res) => {
 
 // Route autentikasi
 app.use('/api/auth', authRoutes);
+// Route ingredients
+app.use("/api/ingredients", ingredientRoutes);
 
 // Menjalankan server
 const PORT = process.env.PORT || 3000;
