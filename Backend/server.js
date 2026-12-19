@@ -6,6 +6,7 @@ const pool = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 const ingredientRoutes = require("./routes/ingredientRoutes");
 const shoppingRoutes = require("./routes/shoppingRoutes");
+const favoriteRoutes = require("./routes/favoriteRoutes");
 
 const app = express();
 
@@ -44,6 +45,8 @@ app.use('/api/auth', authRoutes);
 app.use("/api/ingredients", ingredientRoutes);
 // Route shopping list
 app.use("/api/shopping", shoppingRoutes);
+// Route favorite recipes
+app.use("/api/favorites", favoriteRoutes);
 
 // Menjalankan server
 const PORT = process.env.PORT || 3000;
