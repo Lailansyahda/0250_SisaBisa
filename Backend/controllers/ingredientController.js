@@ -155,6 +155,33 @@ const updateIngredient = async (req, res) => {
       });
     }
 
+
+    // Jika stok bahan menjadi 0, tambahkan otomatis ke daftar belanja
+    if (Number(result.rows[0].quantity) === 0) {
+    const ingredient = result.rows[0];
+
+    await pool.query(
+    `INSERT INTO shopping_items
+    (user_id, ingredient_id, name, quantity, unit, source)
+    SELECT $1, $2, $3, $4, $5, 'automatic'
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM shopping_items
+      WHERE user_id = $1
+        AND ingredient_id = $2
+        AND source = 'automatic'
+    )`,
+    [
+      req.user.id,
+      ingredient.id,
+      ingredient.name,
+      1,
+      ingredient.default_unit,
+    ]
+  );
+}
+
+
     res.status(200).json({
       message: "Bahan berhasil diperbarui",
       data: result.rows[0],
