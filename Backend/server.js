@@ -5,6 +5,7 @@ require('dotenv').config();
 const pool = require('./config/database');
 const authRoutes = require('./routes/authRoutes');
 const ingredientRoutes = require("./routes/ingredientRoutes");
+const shoppingRoutes = require("./routes/shoppingRoutes");
 
 const app = express();
 
@@ -41,6 +42,8 @@ app.get('/db-test', async (req, res) => {
 app.use('/api/auth', authRoutes);
 // Route ingredients
 app.use("/api/ingredients", ingredientRoutes);
+// Route shopping list
+app.use("/api/shopping", shoppingRoutes);
 
 // Menjalankan server
 const PORT = process.env.PORT || 3000;
