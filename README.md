@@ -37,3 +37,12 @@ Berikut adalah linimasa pengembangan proyek akhir SisaBisa yang direkonstruksi b
 - **Implementasi Endpoint Profil Pengguna** (`24ae54c`): Pembuatan endpoint `GET /api/auth/me` untuk mengambil informasi pengguna yang sedang login berdasarkan identitas pada Access Token.
 - **Implementasi Refresh Access Token** (`24ae54c`): Pembuatan endpoint `POST /api/auth/refresh` untuk menghasilkan Access Token baru menggunakan Refresh Token ketika Access Token sebelumnya sudah tidak berlaku.
 - **Pengujian Backend** (`24ae54c`): Pengujian koneksi database, registrasi, login, autentikasi token, pengambilan profil pengguna, dan proses refresh Access Token untuk memastikan endpoint autentikasi berjalan sesuai kebutuhan.
+
+📅 **Minggu 6 (19 Desember 2026)**
+- **Implementasi CRUD Manajemen Bahan Makanan** (`1307814`): Pengembangan endpoint API untuk mengelola data bahan makanan (*ingredients*), meliputi penambahan, pengambilan, pengubahan, penghapusan, dan pencarian data bahan berdasarkan pengguna yang sedang login.
+- **Otomatisasi Daftar Belanja Berdasarkan Stok** (`54343e3`): Penambahan mekanisme otomatis untuk memasukkan bahan makanan ke daftar belanja ketika jumlah stok bahan mencapai nol, sehingga pengguna dapat mengetahui bahan yang perlu dibeli kembali.
+- **Implementasi CRUD Daftar Belanja** (`5ee0671`): Pengembangan endpoint API untuk mengelola daftar belanja (*shopping list*), meliputi penambahan, pengambilan, pengubahan, penghapusan, dan pencarian item belanja.
+- **Implementasi CRUD Resep Favorit** (`12f1743`): Pengembangan endpoint API untuk mengelola resep favorit pengguna, termasuk menyimpan informasi resep dari API eksternal TheMealDB, menampilkan daftar resep favorit, mengubah catatan pribadi, menghapus resep favorit, serta melakukan pencarian resep berdasarkan nama.
+- **Pengujian API Daftar Belanja dan Resep Favorit** (`5ee0671`, `12f1743`): Pengujian endpoint penambahan, pengambilan, pengubahan, dan penghapusan data, termasuk pengujian respons ketika resep yang sama ditambahkan kembali ke daftar favorit untuk memastikan data duplikat dapat ditangani.
+- **Dokumentasi Backend** (`f8123b9`): Pembaruan README pada repository untuk mendokumentasikan konfigurasi backend dan informasi API yang telah dikembangkan sebagai panduan penggunaan dan pengembangan proyek.
+- **Persiapan Integrasi Retrofit** (`1c6fe26`): Penambahan dependency Retrofit dan Gson Converter pada konfigurasi Gradle aplikasi Android sebagai persiapan untuk menghubungkan aplikasi Kotlin dengan backend melalui REST API.
