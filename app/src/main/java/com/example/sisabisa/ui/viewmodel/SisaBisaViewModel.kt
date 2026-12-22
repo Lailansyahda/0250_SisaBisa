@@ -6,28 +6,58 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.sisabisa.data.model.Ingredient
 import com.example.sisabisa.data.model.Recipe
 import com.example.sisabisa.data.model.ShoppingItem
+import com.example.sisabisa.data.model.UserResponse
+import com.example.sisabisa.data.repository.AuthRepository
 import com.example.sisabisa.data.repository.DummyRepository
+import kotlinx.coroutines.launch
 
 class SisaBisaViewModel(
     private val repository: DummyRepository = DummyRepository()
 ) : ViewModel() {
 
+    // Repository autentikasi
+    private val authRepository = AuthRepository()
+
+    // Status autentikasi
+    var isLoggedIn by mutableStateOf(false)
+        private set
+
+    var isLoading by mutableStateOf(false)
+        private set
+
+    var authMessage by mutableStateOf("")
+        private set
+
+    var currentUser by mutableStateOf<UserResponse?>(null)
+        private set
+
+    var accessToken by mutableStateOf<String?>(null)
+        private set
+
+    var refreshToken by mutableStateOf<String?>(null)
+        private set
+
+    // Data bahan makanan
     val ingredients = mutableStateListOf<Ingredient>().apply {
         addAll(repository.initialIngredients())
     }
 
+    // Data resep
     val recipes = repository.initialRecipes()
 
+    // Data daftar belanja
     val shoppingItems = mutableStateListOf<ShoppingItem>().apply {
         addAll(repository.initialShoppingItems())
     }
 
+    // Data resep favorit
     val favoriteRecipeIds = mutableStateListOf<Int>()
 
-    // Catatan pribadi disimpan berdasarkan ID resep favorit.
+    // Catatan pribadi berdasarkan ID resep
     val personalNotes = mutableStateMapOf<Int, String>()
 
     var selectedRecipeId by mutableStateOf<Int?>(null)
@@ -39,6 +69,7 @@ class SisaBisaViewModel(
     private var nextShoppingId =
         (shoppingItems.maxOfOrNull { it.id } ?: 0) + 1
 
+    // Menambahkan bahan makanan
     fun addIngredient(
         name: String,
         quantity: Double,
@@ -58,6 +89,7 @@ class SisaBisaViewModel(
         )
     }
 
+    // Mengubah bahan makanan
     fun updateIngredient(
         item: Ingredient,
         name: String,
@@ -67,8 +99,11 @@ class SisaBisaViewModel(
     ) {
         val index = ingredients.indexOfFirst { it.id == item.id }
 
-        if (index >= 0 && name.isNotBlank() &&
-            quantity >= 0 && unit.isNotBlank()
+        if (
+            index >= 0 &&
+            name.isNotBlank() &&
+            quantity >= 0 &&
+            unit.isNotBlank()
         ) {
             ingredients[index] = item.copy(
                 name = name.trim(),
@@ -79,10 +114,12 @@ class SisaBisaViewModel(
         }
     }
 
+    // Menghapus bahan makanan
     fun deleteIngredient(id: Int) {
         ingredients.removeAll { it.id == id }
     }
 
+    // Menambahkan item belanja
     fun addShoppingItem(
         name: String,
         quantity: Double,
@@ -100,6 +137,7 @@ class SisaBisaViewModel(
         }
     }
 
+    // Mengubah item belanja
     fun updateShoppingItem(
         item: ShoppingItem,
         name: String,
@@ -108,8 +146,11 @@ class SisaBisaViewModel(
     ) {
         val index = shoppingItems.indexOfFirst { it.id == item.id }
 
-        if (index >= 0 && name.isNotBlank() &&
-            quantity >= 0 && unit.isNotBlank()
+        if (
+            index >= 0 &&
+            name.isNotBlank() &&
+            quantity >= 0 &&
+            unit.isNotBlank()
         ) {
             shoppingItems[index] = item.copy(
                 name = name.trim(),
@@ -119,16 +160,17 @@ class SisaBisaViewModel(
         }
     }
 
+    // Menghapus item belanja
     fun deleteShoppingItem(id: Int) {
         shoppingItems.removeAll { it.id == id }
     }
 
+    // Menandai item sudah dibeli
     fun markPurchased(id: Int) {
-        // Item dihapus dari daftar aktif.
-        // Stok bahan tidak otomatis bertambah.
         deleteShoppingItem(id)
     }
 
+    // Menambahkan atau menghapus resep favorit
     fun toggleFavorite(recipeId: Int) {
         if (favoriteRecipeIds.contains(recipeId)) {
             favoriteRecipeIds.remove(recipeId)
@@ -138,10 +180,12 @@ class SisaBisaViewModel(
         }
     }
 
+    // Mengambil catatan pribadi resep
     fun personalNoteFor(recipeId: Int): String {
         return personalNotes[recipeId].orEmpty()
     }
 
+    // Mengubah catatan pribadi resep
     fun updatePersonalNote(recipeId: Int, note: String) {
         if (recipeId !in favoriteRecipeIds) return
 
@@ -152,10 +196,12 @@ class SisaBisaViewModel(
         }
     }
 
+    // Memilih resep
     fun selectRecipe(id: Int) {
         selectedRecipeId = id
     }
 
+    // Mengambil resep berdasarkan ID
     fun recipeById(id: Int): Recipe? {
         return recipes.firstOrNull { it.id == id }
     }
