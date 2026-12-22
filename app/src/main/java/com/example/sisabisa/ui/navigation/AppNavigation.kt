@@ -35,6 +35,7 @@ fun SisaBisaNavigation() {
 
         composable(Routes.LOGIN) {
             LoginScreen(
+                viewModel = appViewModel,
                 onLoginSuccess = {
                     navController.navigate(Routes.HOME) {
                         popUpTo(
@@ -56,6 +57,7 @@ fun SisaBisaNavigation() {
 
         composable(Routes.REGISTER) {
             RegisterScreen(
+                viewModel = appViewModel,
                 onRegisterSuccess = {
                     navController.navigate(Routes.HOME) {
                         popUpTo(
