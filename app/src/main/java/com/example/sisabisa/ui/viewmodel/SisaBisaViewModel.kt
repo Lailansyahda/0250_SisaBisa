@@ -205,4 +205,92 @@ class SisaBisaViewModel(
     fun recipeById(id: Int): Recipe? {
         return recipes.firstOrNull { it.id == id }
     }
+
+
+    // Registrasi akun
+    fun register(
+        name: String,
+        email: String,
+        password: String,
+        onSuccess: () -> Unit
+    ) {
+        if (name.isBlank() || email.isBlank() || password.isBlank()) {
+            authMessage = "Semua data wajib diisi."
+            return
+        }
+
+        viewModelScope.launch {
+            isLoading = true
+            authMessage = ""
+
+            try {
+                val response = authRepository.register(
+                    name.trim(),
+                    email.trim(),
+                    password
+                )
+
+                if (response.isSuccessful && response.body() != null) {
+                    val result = response.body()!!
+
+                    currentUser = result.user
+                    accessToken = result.accessToken
+                    refreshToken = result.refreshToken
+                    isLoggedIn = true
+                    authMessage = result.message
+
+                    onSuccess()
+                } else {
+                    authMessage = "Registrasi gagal. Periksa kembali data kamu."
+                }
+            } catch (e: Exception) {
+                authMessage = "Tidak dapat terhubung ke server."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
+    // Login akun
+    fun login(
+        email: String,
+        password: String,
+        onSuccess: () -> Unit
+    ) {
+        if (email.isBlank() || password.isBlank()) {
+            authMessage = "Email dan password wajib diisi."
+            return
+        }
+
+        viewModelScope.launch {
+            isLoading = true
+            authMessage = ""
+
+            try {
+                val response = authRepository.login(
+                    email.trim(),
+                    password
+                )
+
+                if (response.isSuccessful && response.body() != null) {
+                    val result = response.body()!!
+
+                    currentUser = result.user
+                    accessToken = result.accessToken
+                    refreshToken = result.refreshToken
+                    isLoggedIn = true
+                    authMessage = result.message
+
+                    onSuccess()
+                } else {
+                    authMessage = "Email atau password salah."
+                }
+            } catch (e: Exception) {
+                authMessage = "Tidak dapat terhubung ke server."
+            } finally {
+                isLoading = false
+            }
+        }
+    }
+
 }
