@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sisabisa.data.api.IngredientRequest
+import com.example.sisabisa.data.api.ShoppingRequest
 import com.example.sisabisa.data.model.Ingredient
 import com.example.sisabisa.data.model.Recipe
 import com.example.sisabisa.data.model.ShoppingItem
@@ -15,6 +16,7 @@ import com.example.sisabisa.data.model.UserResponse
 import com.example.sisabisa.data.repository.AuthRepository
 import com.example.sisabisa.data.repository.DummyRepository
 import com.example.sisabisa.data.repository.IngredientRepository
+import com.example.sisabisa.data.repository.ShoppingRepository
 import kotlinx.coroutines.launch
 
 class SisaBisaViewModel(
@@ -24,6 +26,7 @@ class SisaBisaViewModel(
     // Repository
     private val authRepository = AuthRepository()
     private val ingredientRepository = IngredientRepository()
+    private val shoppingRepository = ShoppingRepository()
 
     // Status autentikasi
     var isLoggedIn by mutableStateOf(false)
@@ -51,7 +54,6 @@ class SisaBisaViewModel(
     var ingredientMessage by mutableStateOf("")
         private set
 
-    // Mengosongkan pesan setelah ditampilkan sebagai notifikasi.
     fun clearIngredientMessage() {
         ingredientMessage = ""
     }
@@ -64,9 +66,18 @@ class SisaBisaViewModel(
     // Data resep
     val recipes = repository.initialRecipes()
 
-    // Data daftar belanja
-    val shoppingItems = mutableStateListOf<ShoppingItem>().apply {
-        addAll(repository.initialShoppingItems())
+    // Data daftar belanja dari backend
+    val shoppingItems = mutableStateListOf<ShoppingItem>()
+
+    // Status daftar belanja
+    var isShoppingLoading by mutableStateOf(false)
+        private set
+
+    var shoppingMessage by mutableStateOf("")
+        private set
+
+    fun clearShoppingMessage() {
+        shoppingMessage = ""
     }
 
     // Data resep favorit
@@ -78,17 +89,10 @@ class SisaBisaViewModel(
     var selectedRecipeId by mutableStateOf<Int?>(null)
         private set
 
-    private var nextIngredientId =
-        (ingredients.maxOfOrNull { it.id } ?: 0) + 1
-
-    private var nextShoppingId =
-        (shoppingItems.maxOfOrNull { it.id } ?: 0) + 1
-
     // ==========================================
     // FITUR BAHAN MAKANAN - BACKEND API
     // ==========================================
 
-    // Mengambil data bahan dari backend
     fun loadIngredients() {
         val token = accessToken ?: return
 
@@ -102,10 +106,6 @@ class SisaBisaViewModel(
                 if (response.isSuccessful && response.body() != null) {
                     ingredients.clear()
                     ingredients.addAll(response.body()!!.data)
-
-                    nextIngredientId =
-                        (ingredients.maxOfOrNull { it.id } ?: 0) + 1
-
                     ingredientMessage = ""
                 } else {
                     ingredientMessage = "Gagal mengambil data bahan."
@@ -119,7 +119,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Menambahkan bahan makanan ke backend
     fun addIngredient(
         name: String,
         quantity: Double,
@@ -131,11 +130,7 @@ class SisaBisaViewModel(
             return
         }
 
-        if (
-            name.isBlank() ||
-            quantity < 0 ||
-            unit.isBlank()
-        ) {
+        if (name.isBlank() || quantity < 0 || unit.isBlank()) {
             ingredientMessage = "Data bahan belum valid."
             return
         }
@@ -156,17 +151,11 @@ class SisaBisaViewModel(
             ingredientMessage = ""
 
             try {
-                val response = ingredientRepository.createIngredient(
-                    token,
-                    request
-                )
+                val response =
+                    ingredientRepository.createIngredient(token, request)
 
                 if (response.isSuccessful && response.body() != null) {
                     ingredients.add(response.body()!!.data)
-
-                    nextIngredientId =
-                        (ingredients.maxOfOrNull { it.id } ?: 0) + 1
-
                     ingredientMessage = "Bahan berhasil ditambahkan."
                 } else {
                     ingredientMessage = "Gagal menambahkan bahan."
@@ -180,7 +169,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Mengubah bahan makanan di backend
     fun updateIngredient(
         item: Ingredient,
         name: String,
@@ -193,11 +181,7 @@ class SisaBisaViewModel(
             return
         }
 
-        if (
-            name.isBlank() ||
-            quantity < 0 ||
-            unit.isBlank()
-        ) {
+        if (name.isBlank() || quantity < 0 || unit.isBlank()) {
             ingredientMessage = "Data bahan belum valid."
             return
         }
@@ -236,6 +220,10 @@ class SisaBisaViewModel(
                     }
 
                     ingredientMessage = "Bahan berhasil diperbarui."
+
+                    // Memuat ulang daftar belanja karena backend
+                    // dapat membuat item otomatis saat stok menjadi 0.
+                    loadShoppingItems()
                 } else {
                     ingredientMessage = "Gagal memperbarui bahan."
                 }
@@ -248,7 +236,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Menghapus bahan makanan dari backend
     fun deleteIngredient(id: Int) {
         val token = accessToken ?: run {
             ingredientMessage = "Silakan login terlebih dahulu."
@@ -260,10 +247,8 @@ class SisaBisaViewModel(
             ingredientMessage = ""
 
             try {
-                val response = ingredientRepository.deleteIngredient(
-                    token,
-                    id
-                )
+                val response =
+                    ingredientRepository.deleteIngredient(token, id)
 
                 if (response.isSuccessful) {
                     ingredients.removeAll { it.id == id }
@@ -281,28 +266,79 @@ class SisaBisaViewModel(
     }
 
     // ==========================================
-    // FITUR DAFTAR BELANJA - DUMMY
+    // FITUR DAFTAR BELANJA - BACKEND API
     // ==========================================
 
-    // Menambahkan item belanja
+    // Mengambil daftar belanja dari backend
+    fun loadShoppingItems() {
+        val token = accessToken ?: return
+
+        viewModelScope.launch {
+            isShoppingLoading = true
+            shoppingMessage = ""
+
+            try {
+                val response =
+                    shoppingRepository.getShoppingItems(token)
+
+                if (response.isSuccessful && response.body() != null) {
+                    shoppingItems.clear()
+                    shoppingItems.addAll(response.body()!!.data)
+                    shoppingMessage = ""
+                } else {
+                    shoppingMessage = "Gagal mengambil daftar belanja."
+                }
+            } catch (e: Exception) {
+                shoppingMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isShoppingLoading = false
+            }
+        }
+    }
+
+    // Menambahkan item belanja manual
     fun addShoppingItem(
         name: String,
         quantity: Double,
         unit: String
     ) {
-        if (
-            name.isNotBlank() &&
-            quantity >= 0 &&
-            unit.isNotBlank()
-        ) {
-            shoppingItems.add(
-                ShoppingItem(
-                    nextShoppingId++,
-                    name.trim(),
-                    quantity,
-                    unit
-                )
-            )
+        val token = accessToken ?: run {
+            shoppingMessage = "Silakan login terlebih dahulu."
+            return
+        }
+
+        if (name.isBlank() || quantity <= 0 || unit.isBlank()) {
+            shoppingMessage = "Data belanja belum valid."
+            return
+        }
+
+        val request = ShoppingRequest(
+            name = name.trim(),
+            quantity = quantity,
+            unit = unit.trim()
+        )
+
+        viewModelScope.launch {
+            isShoppingLoading = true
+            shoppingMessage = ""
+
+            try {
+                val response =
+                    shoppingRepository.createShoppingItem(token, request)
+
+                if (response.isSuccessful && response.body() != null) {
+                    shoppingItems.add(response.body()!!.data)
+                    shoppingMessage = "Item belanja berhasil ditambahkan."
+                } else {
+                    shoppingMessage = "Gagal menambahkan item belanja."
+                }
+            } catch (e: Exception) {
+                shoppingMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isShoppingLoading = false
+            }
         }
     }
 
@@ -313,30 +349,89 @@ class SisaBisaViewModel(
         quantity: Double,
         unit: String
     ) {
-        val index = shoppingItems.indexOfFirst {
-            it.id == item.id
+        val token = accessToken ?: run {
+            shoppingMessage = "Silakan login terlebih dahulu."
+            return
         }
 
-        if (
-            index >= 0 &&
-            name.isNotBlank() &&
-            quantity >= 0 &&
-            unit.isNotBlank()
-        ) {
-            shoppingItems[index] = item.copy(
-                name = name.trim(),
-                quantity = quantity,
-                unit = unit.trim()
-            )
+        if (name.isBlank() || quantity <= 0 || unit.isBlank()) {
+            shoppingMessage = "Data belanja belum valid."
+            return
+        }
+
+        val request = ShoppingRequest(
+            name = name.trim(),
+            quantity = quantity,
+            unit = unit.trim()
+        )
+
+        viewModelScope.launch {
+            isShoppingLoading = true
+            shoppingMessage = ""
+
+            try {
+                val response = shoppingRepository.updateShoppingItem(
+                    token,
+                    item.id,
+                    request
+                )
+
+                if (response.isSuccessful && response.body() != null) {
+                    val updatedItem = response.body()!!.data
+
+                    val index = shoppingItems.indexOfFirst {
+                        it.id == item.id
+                    }
+
+                    if (index >= 0) {
+                        shoppingItems[index] = updatedItem
+                    }
+
+                    shoppingMessage = "Item belanja berhasil diperbarui."
+                } else {
+                    shoppingMessage = "Gagal memperbarui item belanja."
+                }
+            } catch (e: Exception) {
+                shoppingMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isShoppingLoading = false
+            }
         }
     }
 
-    // Menghapus item belanja
+    // Menghapus item belanja dari backend
     fun deleteShoppingItem(id: Int) {
-        shoppingItems.removeAll { it.id == id }
+        val token = accessToken ?: run {
+            shoppingMessage = "Silakan login terlebih dahulu."
+            return
+        }
+
+        viewModelScope.launch {
+            isShoppingLoading = true
+            shoppingMessage = ""
+
+            try {
+                val response =
+                    shoppingRepository.deleteShoppingItem(token, id)
+
+                if (response.isSuccessful) {
+                    shoppingItems.removeAll { it.id == id }
+                    shoppingMessage = "Item belanja berhasil dihapus."
+                } else {
+                    shoppingMessage = "Gagal menghapus item belanja."
+                }
+            } catch (e: Exception) {
+                shoppingMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isShoppingLoading = false
+            }
+        }
     }
 
     // Menandai item sudah dibeli
+    // Untuk sekarang, tindakan ini menghapus item dari daftar aktif.
     fun markPurchased(id: Int) {
         deleteShoppingItem(id)
     }
@@ -345,7 +440,6 @@ class SisaBisaViewModel(
     // FITUR RESEP FAVORIT
     // ==========================================
 
-    // Menambahkan atau menghapus resep favorit
     fun toggleFavorite(recipeId: Int) {
         if (favoriteRecipeIds.contains(recipeId)) {
             favoriteRecipeIds.remove(recipeId)
@@ -355,12 +449,10 @@ class SisaBisaViewModel(
         }
     }
 
-    // Mengambil catatan pribadi resep
     fun personalNoteFor(recipeId: Int): String {
         return personalNotes[recipeId].orEmpty()
     }
 
-    // Mengubah catatan pribadi resep
     fun updatePersonalNote(recipeId: Int, note: String) {
         if (recipeId !in favoriteRecipeIds) return
 
@@ -371,12 +463,10 @@ class SisaBisaViewModel(
         }
     }
 
-    // Memilih resep
     fun selectRecipe(id: Int) {
         selectedRecipeId = id
     }
 
-    // Mengambil resep berdasarkan ID
     fun recipeById(id: Int): Recipe? {
         return recipes.firstOrNull { it.id == id }
     }
@@ -385,7 +475,6 @@ class SisaBisaViewModel(
     // FITUR AUTENTIKASI
     // ==========================================
 
-    // Registrasi akun
     fun register(
         name: String,
         email: String,
@@ -422,6 +511,7 @@ class SisaBisaViewModel(
                     authMessage = result.message
 
                     loadIngredients()
+                    loadShoppingItems()
                     onSuccess()
                 } else {
                     authMessage =
@@ -435,7 +525,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Login akun
     fun login(
         email: String,
         password: String,
@@ -466,6 +555,7 @@ class SisaBisaViewModel(
                     authMessage = result.message
 
                     loadIngredients()
+                    loadShoppingItems()
                     onSuccess()
                 } else {
                     authMessage = "Email atau password salah."
