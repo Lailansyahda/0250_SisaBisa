@@ -1,4 +1,3 @@
-
 package com.example.sisabisa.ui.screens
 
 import androidx.compose.foundation.background
@@ -253,7 +252,7 @@ fun StockScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate}",
+                                "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -314,18 +313,25 @@ fun ExpiryScreen(
         )
         Spacer(Modifier.height(12.dp))
 
-        vm.ingredients.sortedBy { it.expiryDate }.forEach { item ->
+        vm.ingredients.sortedBy { it.expiryDate.orEmpty() }.forEach { item ->
+            val expiryDate = item.expiryDate.orEmpty()
+
             val status = when {
-                item.expiryDate <= "2026-12-05" ->
+                expiryDate.isBlank() ->
+                    "Tanggal belum diatur"
+                expiryDate <= "2026-12-05" ->
                     "Perlu diperiksa"
-                item.expiryDate <= "2026-12-10" ->
+                expiryDate <= "2026-12-10" ->
                     "Segera digunakan"
-                else -> "Masih aman"
+                else ->
+                    "Masih aman"
             }
 
-            val statusColor =
-                if (status == "Masih aman") Green
-                else Color(0xFFB56A16)
+            val statusColor = when (status) {
+                "Masih aman" -> Green
+                "Tanggal belum diatur" -> Muted
+                else -> Color(0xFFB56A16)
+            }
 
             Card(
                 Modifier
@@ -358,7 +364,11 @@ fun ExpiryScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            "Kedaluwarsa: ${item.expiryDate}",
+                            if (expiryDate.isBlank()) {
+                                "Kedaluwarsa: Belum diatur"
+                            } else {
+                                "Kedaluwarsa: $expiryDate"
+                            },
                             color = Muted,
                             style = MaterialTheme.typography.bodySmall
                         )
