@@ -51,6 +51,11 @@ class SisaBisaViewModel(
     var ingredientMessage by mutableStateOf("")
         private set
 
+    // Mengosongkan pesan setelah ditampilkan sebagai notifikasi.
+    fun clearIngredientMessage() {
+        ingredientMessage = ""
+    }
+
     // Data bahan makanan
     val ingredients = mutableStateListOf<Ingredient>().apply {
         addAll(repository.initialIngredients())
@@ -101,7 +106,7 @@ class SisaBisaViewModel(
                     nextIngredientId =
                         (ingredients.maxOfOrNull { it.id } ?: 0) + 1
 
-                    ingredientMessage = "Data bahan berhasil dimuat."
+                    ingredientMessage = ""
                 } else {
                     ingredientMessage = "Gagal mengambil data bahan."
                 }
