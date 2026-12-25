@@ -15,17 +15,26 @@ data class SingleIngredientResponse(
     val data: Ingredient
 )
 
+data class BasicMessageResponse(
+    val message: String
+)
+
 data class IngredientRequest(
     val category: String,
     val name: String,
+
     @SerializedName("default_unit")
     val defaultUnit: String,
+
     @SerializedName("photo_path")
     val photoPath: String? = null,
+
     val quantity: Double,
     val unit: String,
+
     @SerializedName("received_date")
     val receivedDate: String? = null,
+
     @SerializedName("expiry_date")
     val expiryDate: String? = null
 )
@@ -54,5 +63,5 @@ interface IngredientApi {
     suspend fun deleteIngredient(
         @Header("Authorization") token: String,
         @Path("id") id: Int
-    ): Response<SingleIngredientResponse>
+    ): Response<BasicMessageResponse>
 }
