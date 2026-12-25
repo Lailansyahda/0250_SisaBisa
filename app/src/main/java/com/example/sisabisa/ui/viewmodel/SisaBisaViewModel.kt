@@ -7,20 +7,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.sisabisa.data.api.IngredientRequest
 import com.example.sisabisa.data.model.Ingredient
 import com.example.sisabisa.data.model.Recipe
 import com.example.sisabisa.data.model.ShoppingItem
 import com.example.sisabisa.data.model.UserResponse
 import com.example.sisabisa.data.repository.AuthRepository
 import com.example.sisabisa.data.repository.DummyRepository
+import com.example.sisabisa.data.repository.IngredientRepository
 import kotlinx.coroutines.launch
 
 class SisaBisaViewModel(
     private val repository: DummyRepository = DummyRepository()
 ) : ViewModel() {
 
-    // Repository autentikasi
+    // Repository
     private val authRepository = AuthRepository()
+    private val ingredientRepository = IngredientRepository()
 
     // Status autentikasi
     var isLoggedIn by mutableStateOf(false)
@@ -39,6 +42,13 @@ class SisaBisaViewModel(
         private set
 
     var refreshToken by mutableStateOf<String?>(null)
+        private set
+
+    // Status fitur bahan makanan
+    var isIngredientLoading by mutableStateOf(false)
+        private set
+
+    var ingredientMessage by mutableStateOf("")
         private set
 
     // Data bahan makanan
@@ -69,27 +79,103 @@ class SisaBisaViewModel(
     private var nextShoppingId =
         (shoppingItems.maxOfOrNull { it.id } ?: 0) + 1
 
-    // Menambahkan bahan makanan
+    // ==========================================
+    // FITUR BAHAN MAKANAN - BACKEND API
+    // ==========================================
+
+    // Mengambil data bahan dari backend
+    fun loadIngredients() {
+        val token = accessToken ?: return
+
+        viewModelScope.launch {
+            isIngredientLoading = true
+            ingredientMessage = ""
+
+            try {
+                val response = ingredientRepository.getIngredients(token)
+
+                if (response.isSuccessful && response.body() != null) {
+                    ingredients.clear()
+                    ingredients.addAll(response.body()!!.data)
+
+                    nextIngredientId =
+                        (ingredients.maxOfOrNull { it.id } ?: 0) + 1
+
+                    ingredientMessage = "Data bahan berhasil dimuat."
+                } else {
+                    ingredientMessage = "Gagal mengambil data bahan."
+                }
+            } catch (e: Exception) {
+                ingredientMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isIngredientLoading = false
+            }
+        }
+    }
+
+    // Menambahkan bahan makanan ke backend
     fun addIngredient(
         name: String,
         quantity: Double,
         unit: String,
         expiryDate: String
     ) {
-        if (name.isBlank() || quantity < 0 || unit.isBlank()) return
+        val token = accessToken ?: run {
+            ingredientMessage = "Silakan login terlebih dahulu."
+            return
+        }
 
-        ingredients.add(
-            Ingredient(
-                nextIngredientId++,
-                name.trim(),
-                quantity,
-                unit.trim(),
-                expiryDate
-            )
+        if (
+            name.isBlank() ||
+            quantity < 0 ||
+            unit.isBlank()
+        ) {
+            ingredientMessage = "Data bahan belum valid."
+            return
+        }
+
+        val request = IngredientRequest(
+            category = "Lainnya",
+            name = name.trim(),
+            defaultUnit = unit.trim(),
+            photoPath = null,
+            quantity = quantity,
+            unit = unit.trim(),
+            receivedDate = null,
+            expiryDate = expiryDate.takeIf { it.isNotBlank() }
         )
+
+        viewModelScope.launch {
+            isIngredientLoading = true
+            ingredientMessage = ""
+
+            try {
+                val response = ingredientRepository.createIngredient(
+                    token,
+                    request
+                )
+
+                if (response.isSuccessful && response.body() != null) {
+                    ingredients.add(response.body()!!.data)
+
+                    nextIngredientId =
+                        (ingredients.maxOfOrNull { it.id } ?: 0) + 1
+
+                    ingredientMessage = "Bahan berhasil ditambahkan."
+                } else {
+                    ingredientMessage = "Gagal menambahkan bahan."
+                }
+            } catch (e: Exception) {
+                ingredientMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isIngredientLoading = false
+            }
+        }
     }
 
-    // Mengubah bahan makanan
+    // Mengubah bahan makanan di backend
     fun updateIngredient(
         item: Ingredient,
         name: String,
@@ -97,27 +183,101 @@ class SisaBisaViewModel(
         unit: String,
         expiryDate: String
     ) {
-        val index = ingredients.indexOfFirst { it.id == item.id }
+        val token = accessToken ?: run {
+            ingredientMessage = "Silakan login terlebih dahulu."
+            return
+        }
 
         if (
-            index >= 0 &&
-            name.isNotBlank() &&
-            quantity >= 0 &&
-            unit.isNotBlank()
+            name.isBlank() ||
+            quantity < 0 ||
+            unit.isBlank()
         ) {
-            ingredients[index] = item.copy(
-                name = name.trim(),
-                quantity = quantity,
-                unit = unit.trim(),
-                expiryDate = expiryDate
-            )
+            ingredientMessage = "Data bahan belum valid."
+            return
+        }
+
+        val request = IngredientRequest(
+            category = item.category,
+            name = name.trim(),
+            defaultUnit = item.defaultUnit ?: unit.trim(),
+            photoPath = item.photoPath,
+            quantity = quantity,
+            unit = unit.trim(),
+            receivedDate = item.receivedDate,
+            expiryDate = expiryDate.takeIf { it.isNotBlank() }
+        )
+
+        viewModelScope.launch {
+            isIngredientLoading = true
+            ingredientMessage = ""
+
+            try {
+                val response = ingredientRepository.updateIngredient(
+                    token,
+                    item.id,
+                    request
+                )
+
+                if (response.isSuccessful && response.body() != null) {
+                    val updatedIngredient = response.body()!!.data
+
+                    val index = ingredients.indexOfFirst {
+                        it.id == item.id
+                    }
+
+                    if (index >= 0) {
+                        ingredients[index] = updatedIngredient
+                    }
+
+                    ingredientMessage = "Bahan berhasil diperbarui."
+                } else {
+                    ingredientMessage = "Gagal memperbarui bahan."
+                }
+            } catch (e: Exception) {
+                ingredientMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isIngredientLoading = false
+            }
         }
     }
 
-    // Menghapus bahan makanan
+    // Menghapus bahan makanan dari backend
     fun deleteIngredient(id: Int) {
-        ingredients.removeAll { it.id == id }
+        val token = accessToken ?: run {
+            ingredientMessage = "Silakan login terlebih dahulu."
+            return
+        }
+
+        viewModelScope.launch {
+            isIngredientLoading = true
+            ingredientMessage = ""
+
+            try {
+                val response = ingredientRepository.deleteIngredient(
+                    token,
+                    id
+                )
+
+                if (response.isSuccessful) {
+                    ingredients.removeAll { it.id == id }
+                    ingredientMessage = "Bahan berhasil dihapus."
+                } else {
+                    ingredientMessage = "Gagal menghapus bahan."
+                }
+            } catch (e: Exception) {
+                ingredientMessage =
+                    "Tidak dapat terhubung ke server: ${e.message}"
+            } finally {
+                isIngredientLoading = false
+            }
+        }
     }
+
+    // ==========================================
+    // FITUR DAFTAR BELANJA - DUMMY
+    // ==========================================
 
     // Menambahkan item belanja
     fun addShoppingItem(
@@ -125,7 +285,11 @@ class SisaBisaViewModel(
         quantity: Double,
         unit: String
     ) {
-        if (name.isNotBlank() && quantity >= 0 && unit.isNotBlank()) {
+        if (
+            name.isNotBlank() &&
+            quantity >= 0 &&
+            unit.isNotBlank()
+        ) {
             shoppingItems.add(
                 ShoppingItem(
                     nextShoppingId++,
@@ -144,7 +308,9 @@ class SisaBisaViewModel(
         quantity: Double,
         unit: String
     ) {
-        val index = shoppingItems.indexOfFirst { it.id == item.id }
+        val index = shoppingItems.indexOfFirst {
+            it.id == item.id
+        }
 
         if (
             index >= 0 &&
@@ -169,6 +335,10 @@ class SisaBisaViewModel(
     fun markPurchased(id: Int) {
         deleteShoppingItem(id)
     }
+
+    // ==========================================
+    // FITUR RESEP FAVORIT
+    // ==========================================
 
     // Menambahkan atau menghapus resep favorit
     fun toggleFavorite(recipeId: Int) {
@@ -206,6 +376,9 @@ class SisaBisaViewModel(
         return recipes.firstOrNull { it.id == id }
     }
 
+    // ==========================================
+    // FITUR AUTENTIKASI
+    // ==========================================
 
     // Registrasi akun
     fun register(
@@ -214,7 +387,11 @@ class SisaBisaViewModel(
         password: String,
         onSuccess: () -> Unit
     ) {
-        if (name.isBlank() || email.isBlank() || password.isBlank()) {
+        if (
+            name.isBlank() ||
+            email.isBlank() ||
+            password.isBlank()
+        ) {
             authMessage = "Semua data wajib diisi."
             return
         }
@@ -239,9 +416,11 @@ class SisaBisaViewModel(
                     isLoggedIn = true
                     authMessage = result.message
 
+                    loadIngredients()
                     onSuccess()
                 } else {
-                    authMessage = "Registrasi gagal. Periksa kembali data kamu."
+                    authMessage =
+                        "Registrasi gagal. Periksa kembali data kamu."
                 }
             } catch (e: Exception) {
                 authMessage = "Tidak dapat terhubung ke server."
@@ -281,6 +460,7 @@ class SisaBisaViewModel(
                     isLoggedIn = true
                     authMessage = result.message
 
+                    loadIngredients()
                     onSuccess()
                 } else {
                     authMessage = "Email atau password salah."
@@ -292,5 +472,4 @@ class SisaBisaViewModel(
             }
         }
     }
-
 }
