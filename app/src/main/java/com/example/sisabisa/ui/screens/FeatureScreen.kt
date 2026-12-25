@@ -174,115 +174,143 @@ fun StockScreen(
     var query by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Ingredient?>(null) }
     var showDialog by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<Ingredient?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Menampilkan notifikasi setelah backend memberikan hasil operasi.
+    LaunchedEffect(vm.ingredientMessage) {
+        val message = vm.ingredientMessage
+        if (message.isNotBlank()) {
+            snackbarHostState.showSnackbar(message)
+            vm.clearIngredientMessage()
+        }
+    }
 
     val filtered = vm.ingredients.filter {
         it.name.contains(query, true) ||
                 it.category.contains(query, true)
     }
 
-    PageFrame("Bahan & Stok", onBack) {
-        Text("Kelola persediaan bahan makananmu.", color = Muted)
-        Spacer(Modifier.height(10.dp))
+    Box(modifier = Modifier.fillMaxSize()) {
+        PageFrame("Bahan & Stok", onBack) {
+            Text("Kelola persediaan bahan makananmu.", color = Muted)
+            Spacer(Modifier.height(10.dp))
 
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Cari bahan") },
-            leadingIcon = {
-                Icon(Icons.Default.Search, null)
-            },
-            singleLine = true
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                editing = null
-                showDialog = true
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Green
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Cari bahan") },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, null)
+                },
+                singleLine = true
             )
-        ) {
-            Icon(Icons.Default.Add, null)
-            Spacer(Modifier.width(6.dp))
-            Text("Tambah Bahan")
-        }
 
-        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
 
-        if (filtered.isEmpty()) {
-            EmptyMessage("Bahan tidak ditemukan.")
-        }
+            Button(
+                onClick = {
+                    editing = null
+                    showDialog = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Green
+                )
+            ) {
+                Icon(Icons.Default.Add, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Tambah Bahan")
+            }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 20.dp)
-        ) {
-            items(filtered, key = { it.id }) { item ->
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(15.dp)
-                ) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            Spacer(Modifier.height(8.dp))
+
+            if (vm.isIngredientLoading && vm.ingredients.isEmpty()) {
+                EmptyMessage("Memuat data bahan...")
+            } else if (filtered.isEmpty()) {
+                EmptyMessage("Bahan tidak ditemukan.")
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
+            ) {
+                items(filtered, key = { it.id }) { item ->
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(15.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Kitchen,
-                            null,
-                            tint = Green
-                        )
-
-                        Column(
+                        Row(
                             Modifier
-                                .weight(1f)
-                                .padding(start = 10.dp)
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                item.name,
-                                color = Ink,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-
-                        IconButton(onClick = {
-                            editing = item
-                            showDialog = true
-                        }) {
-                            Icon(Icons.Default.Edit, "Edit", tint = Green)
-                        }
-
-                        IconButton(onClick = {
-                            vm.deleteIngredient(item.id)
-                        }) {
                             Icon(
-                                Icons.Default.DeleteOutline,
-                                "Hapus",
-                                tint = Muted
+                                Icons.Default.Kitchen,
+                                null,
+                                tint = Green
                             )
+
+                            Column(
+                                Modifier
+                                    .weight(1f)
+                                    .padding(start = 10.dp)
+                            ) {
+                                Text(
+                                    item.name,
+                                    color = Ink,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    editing = item
+                                    showDialog = true
+                                }
+                            ) {
+                                Icon(Icons.Default.Edit, "Edit", tint = Green)
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    deleting = item
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    "Hapus",
+                                    tint = Muted
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
     }
 
     if (showDialog) {
         IngredientDialog(
-            editing,
+            initial = editing,
             onDismiss = { showDialog = false }
         ) { name, qty, unit, expiry ->
             if (editing == null) {
@@ -294,6 +322,42 @@ fun StockScreen(
             }
             showDialog = false
         }
+    }
+
+    val itemToDelete = deleting
+    if (itemToDelete != null) {
+        AlertDialog(
+            onDismissRequest = {
+                deleting = null
+            },
+            title = {
+                Text("Hapus bahan?")
+            },
+            text = {
+                Text(
+                    "Apakah kamu yakin ingin menghapus ${itemToDelete.name} dari daftar stok?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteIngredient(itemToDelete.id)
+                        deleting = null
+                    }
+                ) {
+                    Text("Ya, Hapus", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        deleting = null
+                    }
+                ) {
+                    Text("Batal", color = Green)
+                }
+            }
+        )
     }
 }
 
