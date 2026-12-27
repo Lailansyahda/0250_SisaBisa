@@ -66,7 +66,7 @@ class SisaBisaViewModel(
     // Data resep
     val recipes = repository.initialRecipes()
 
-    // Data daftar belanja dari backend
+    // Data daftar belanja dimuat dari backend setelah pengguna login.
     val shoppingItems = mutableStateListOf<ShoppingItem>()
 
     // Status daftar belanja
