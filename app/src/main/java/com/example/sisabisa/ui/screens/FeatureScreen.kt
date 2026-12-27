@@ -14,11 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.sisabisa.data.model.Ingredient
 import com.example.sisabisa.data.model.Recipe
 import com.example.sisabisa.data.model.ShoppingItem
 import com.example.sisabisa.ui.viewmodel.SisaBisaViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Green = Color(0xFF347A45)
 private val Ink = Color(0xFF203126)
@@ -883,6 +886,8 @@ fun ShoppingScreen(
     var query by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ShoppingItem?>(null) }
+    val checkedItems = remember { mutableStateListOf<Int>() }
+    val coroutineScope = rememberCoroutineScope()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -996,8 +1001,13 @@ fun ShoppingScreen(
                             ) {
                                 Text(
                                     text = item.name,
-                                    color = Ink,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = if (checkedItems.contains(item.id)) Muted else Ink,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textDecoration = if (checkedItems.contains(item.id)) {
+                                        TextDecoration.LineThrough
+                                    } else {
+                                        TextDecoration.None
+                                    }
                                 )
 
                                 Text(
@@ -1021,12 +1031,17 @@ fun ShoppingScreen(
                                 )
                             }
 
-                            // Centang untuk menghapus item dari daftar aktif.
+                            // Tampilkan centang sebentar sebelum item dihapus.
                             Checkbox(
-                                checked = false,
+                                checked = checkedItems.contains(item.id),
                                 onCheckedChange = { checked ->
-                                    if (checked) {
-                                        vm.markPurchased(item.id)
+                                    if (checked && !checkedItems.contains(item.id)) {
+                                        checkedItems.add(item.id)
+                                        coroutineScope.launch {
+                                            delay(1000)
+                                            vm.markPurchased(item.id)
+                                            checkedItems.remove(item.id)
+                                        }
                                     }
                                 },
                                 colors = CheckboxDefaults.colors(
@@ -1040,7 +1055,7 @@ fun ShoppingScreen(
             }
 
             Text(
-                text = "Centang item jika sudah dibeli. Item akan dihapus dari daftar belanja aktif dan tidak otomatis menambah stok.",
+                text = "Centang item jika sudah dibeli. Tanda centang akan muncul sebentar sebelum item dihapus dari daftar aktif. Stok tidak otomatis bertambah.",
                 color = Muted,
                 style = MaterialTheme.typography.labelSmall
             )
