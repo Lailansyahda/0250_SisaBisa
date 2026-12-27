@@ -7,15 +7,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.sisabisa.data.api.FavoriteRecipeRequest
 import com.example.sisabisa.data.api.IngredientRequest
+import com.example.sisabisa.data.api.RetrofitClient
 import com.example.sisabisa.data.api.ShoppingRequest
+import com.example.sisabisa.data.model.FavoriteRecipe
 import com.example.sisabisa.data.model.Ingredient
+import com.example.sisabisa.data.model.Meal
 import com.example.sisabisa.data.model.Recipe
 import com.example.sisabisa.data.model.ShoppingItem
 import com.example.sisabisa.data.model.UserResponse
 import com.example.sisabisa.data.repository.AuthRepository
 import com.example.sisabisa.data.repository.DummyRepository
+import com.example.sisabisa.data.repository.FavoriteRepository
 import com.example.sisabisa.data.repository.IngredientRepository
+import com.example.sisabisa.data.repository.MealRepository
 import com.example.sisabisa.data.repository.ShoppingRepository
 import kotlinx.coroutines.launch
 
@@ -23,12 +29,26 @@ class SisaBisaViewModel(
     private val repository: DummyRepository = DummyRepository()
 ) : ViewModel() {
 
-    // Repository
+    // ==========================================
+    // REPOSITORY
+    // ==========================================
+
     private val authRepository = AuthRepository()
     private val ingredientRepository = IngredientRepository()
     private val shoppingRepository = ShoppingRepository()
 
-    // Status autentikasi
+    private val mealRepository = MealRepository(
+        RetrofitClient.mealDbApi
+    )
+
+    private val favoriteRepository = FavoriteRepository(
+        RetrofitClient.favoriteApi
+    )
+
+    // ==========================================
+    // STATUS AUTENTIKASI
+    // ==========================================
+
     var isLoggedIn by mutableStateOf(false)
         private set
 
@@ -36,7 +56,6 @@ class SisaBisaViewModel(
         private set
 
     var authMessage by mutableStateOf("")
-        private set
 
     var currentUser by mutableStateOf<UserResponse?>(null)
         private set
@@ -47,47 +66,248 @@ class SisaBisaViewModel(
     var refreshToken by mutableStateOf<String?>(null)
         private set
 
-    // Status fitur bahan makanan
+    // ==========================================
+    // DATA BAHAN MAKANAN
+    // ==========================================
+
     var isIngredientLoading by mutableStateOf(false)
         private set
 
     var ingredientMessage by mutableStateOf("")
-        private set
 
     fun clearIngredientMessage() {
         ingredientMessage = ""
     }
 
-    // Data bahan makanan
     val ingredients = mutableStateListOf<Ingredient>().apply {
         addAll(repository.initialIngredients())
     }
 
-    // Data resep
+    // ==========================================
+    // DATA RESEP LAMA
+    // ==========================================
+
     val recipes = repository.initialRecipes()
 
-    // Data daftar belanja dimuat dari backend setelah pengguna login.
+    // ==========================================
+    // DATA RESEP THEMEALDB
+    // ==========================================
+
+    val meals = mutableStateListOf<Meal>()
+
+    var isMealLoading by mutableStateOf(false)
+        private set
+
+    var mealMessage by mutableStateOf("")
+        private set
+
+    var selectedMeal by mutableStateOf<Meal?>(null)
+        private set
+
+    fun loadMeals(keyword: String = "chicken") {
+        viewModelScope.launch {
+            isMealLoading = true
+            mealMessage = ""
+
+            try {
+                val result = mealRepository.searchMeals(keyword)
+
+                meals.clear()
+                meals.addAll(result)
+
+                if (result.isEmpty()) {
+                    mealMessage = "Resep tidak ditemukan."
+                }
+            } catch (e: Exception) {
+                mealMessage = "Gagal mengambil resep: ${e.message}"
+            } finally {
+                isMealLoading = false
+            }
+        }
+    }
+
+    fun searchMeals(keyword: String) {
+        if (keyword.isBlank()) {
+            loadMeals()
+        } else {
+            loadMeals(keyword.trim())
+        }
+    }
+
+    fun loadMealDetail(mealId: String) {
+        viewModelScope.launch {
+            isMealLoading = true
+            mealMessage = ""
+            selectedMeal = null
+
+            try {
+                selectedMeal = mealRepository.getMealDetail(mealId)
+            } catch (e: Exception) {
+                mealMessage = "Gagal mengambil detail resep: ${e.message}"
+            } finally {
+                isMealLoading = false
+            }
+        }
+    }
+
+    fun clearMealMessage() {
+        mealMessage = ""
+    }
+
+    // ==========================================
+    // DATA DAFTAR BELANJA
+    // ==========================================
+
     val shoppingItems = mutableStateListOf<ShoppingItem>()
 
-    // Status daftar belanja
     var isShoppingLoading by mutableStateOf(false)
         private set
 
     var shoppingMessage by mutableStateOf("")
-        private set
 
     fun clearShoppingMessage() {
         shoppingMessage = ""
     }
 
-    // Data resep favorit
-    val favoriteRecipeIds = mutableStateListOf<Int>()
+    // ==========================================
+    // DATA RESEP FAVORIT - BACKEND API
+    // ==========================================
 
-    // Catatan pribadi berdasarkan ID resep
-    val personalNotes = mutableStateMapOf<Int, String>()
+    val favoriteRecipes = mutableStateListOf<FavoriteRecipe>()
 
-    var selectedRecipeId by mutableStateOf<Int?>(null)
+    var isFavoriteLoading by mutableStateOf(false)
         private set
+
+    var favoriteMessage by mutableStateOf("")
+
+    fun clearFavoriteMessage() {
+        favoriteMessage = ""
+    }
+
+    // Mengambil daftar favorit dari backend.
+    fun loadFavorites() {
+        val token = accessToken ?: return
+
+        viewModelScope.launch {
+            isFavoriteLoading = true
+            favoriteMessage = ""
+
+            try {
+                val result = favoriteRepository.getFavorites(token)
+
+                favoriteRecipes.clear()
+                favoriteRecipes.addAll(result)
+            } catch (e: Exception) {
+                favoriteMessage = "Gagal mengambil favorit: ${e.message}"
+            } finally {
+                isFavoriteLoading = false
+            }
+        }
+    }
+
+    // Memeriksa apakah resep sudah menjadi favorit.
+    fun isFavorite(mealId: String): Boolean {
+        return favoriteRecipes.any {
+            it.externalRecipeId == mealId
+        }
+    }
+
+    // Menambah atau menghapus resep favorit.
+    fun toggleFavorite(meal: Meal) {
+        val token = accessToken
+
+        if (token == null) {
+            favoriteMessage = "Silakan login terlebih dahulu."
+            return
+        }
+
+        viewModelScope.launch {
+            favoriteMessage = ""
+
+            try {
+                val existing = favoriteRecipes.firstOrNull {
+                    it.externalRecipeId == meal.idMeal
+                }
+
+                if (existing != null) {
+                    favoriteRepository.deleteFavorite(
+                        token,
+                        existing.id
+                    )
+
+                    favoriteRecipes.removeAll {
+                        it.externalRecipeId == meal.idMeal
+                    }
+
+                    favoriteMessage = "Resep dihapus dari favorit."
+                } else {
+                    val request = FavoriteRecipeRequest(
+                        external_recipe_id = meal.idMeal,
+                        recipe_name = meal.strMeal,
+                        image_url = meal.strMealThumb,
+                        source_url = meal.strSource,
+                        personal_note = null
+                    )
+
+                    val result = favoriteRepository.addFavorite(
+                        token,
+                        request
+                    )
+
+                    favoriteRecipes.add(result)
+                    favoriteMessage = "Resep berhasil disimpan."
+                }
+            } catch (e: Exception) {
+                favoriteMessage = "Operasi favorit gagal: ${e.message}"
+            }
+        }
+    }
+
+    // Memperbarui catatan pribadi resep favorit.
+    fun updateFavoriteNote(
+        mealId: String,
+        note: String
+    ) {
+        val token = accessToken
+
+        if (token == null) {
+            favoriteMessage = "Silakan login terlebih dahulu."
+            return
+        }
+
+        val favorite = favoriteRecipes.firstOrNull {
+            it.externalRecipeId == mealId
+        }
+
+        if (favorite == null) {
+            favoriteMessage = "Resep belum tersimpan di favorit."
+            return
+        }
+
+        viewModelScope.launch {
+            favoriteMessage = ""
+
+            try {
+                val updated = favoriteRepository.updateFavorite(
+                    token,
+                    favorite.id,
+                    note.trim().ifBlank { null }
+                )
+
+                val index = favoriteRecipes.indexOfFirst {
+                    it.id == favorite.id
+                }
+
+                if (index >= 0) {
+                    favoriteRecipes[index] = updated
+                }
+
+                favoriteMessage = "Catatan berhasil disimpan."
+            } catch (e: Exception) {
+                favoriteMessage = "Gagal menyimpan catatan: ${e.message}"
+            }
+        }
+    }
 
     // ==========================================
     // FITUR BAHAN MAKANAN - BACKEND API
@@ -221,8 +441,6 @@ class SisaBisaViewModel(
 
                     ingredientMessage = "Bahan berhasil diperbarui."
 
-                    // Memuat ulang daftar belanja karena backend
-                    // dapat membuat item otomatis saat stok menjadi 0.
                     loadShoppingItems()
                 } else {
                     ingredientMessage = "Gagal memperbarui bahan."
@@ -251,7 +469,10 @@ class SisaBisaViewModel(
                     ingredientRepository.deleteIngredient(token, id)
 
                 if (response.isSuccessful) {
-                    ingredients.removeAll { it.id == id }
+                    ingredients.removeAll {
+                        it.id == id
+                    }
+
                     ingredientMessage = "Bahan berhasil dihapus."
                 } else {
                     ingredientMessage = "Gagal menghapus bahan."
@@ -269,7 +490,6 @@ class SisaBisaViewModel(
     // FITUR DAFTAR BELANJA - BACKEND API
     // ==========================================
 
-    // Mengambil daftar belanja dari backend
     fun loadShoppingItems() {
         val token = accessToken ?: return
 
@@ -297,7 +517,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Menambahkan item belanja manual
     fun addShoppingItem(
         name: String,
         quantity: Double,
@@ -342,7 +561,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Mengubah item belanja
     fun updateShoppingItem(
         item: ShoppingItem,
         name: String,
@@ -400,7 +618,6 @@ class SisaBisaViewModel(
         }
     }
 
-    // Menghapus item belanja dari backend
     fun deleteShoppingItem(id: Int) {
         val token = accessToken ?: run {
             shoppingMessage = "Silakan login terlebih dahulu."
@@ -416,7 +633,10 @@ class SisaBisaViewModel(
                     shoppingRepository.deleteShoppingItem(token, id)
 
                 if (response.isSuccessful) {
-                    shoppingItems.removeAll { it.id == id }
+                    shoppingItems.removeAll {
+                        it.id == id
+                    }
+
                     shoppingMessage = "Item belanja berhasil dihapus."
                 } else {
                     shoppingMessage = "Gagal menghapus item belanja."
@@ -430,15 +650,21 @@ class SisaBisaViewModel(
         }
     }
 
-    // Menandai item sudah dibeli
-    // Untuk sekarang, tindakan ini menghapus item dari daftar aktif.
     fun markPurchased(id: Int) {
         deleteShoppingItem(id)
     }
 
     // ==========================================
-    // FITUR RESEP FAVORIT
+    // FITUR RESEP FAVORIT LAMA
+    // Dipertahankan agar kode lama tidak rusak.
     // ==========================================
+
+    val favoriteRecipeIds = mutableStateListOf<Int>()
+
+    val personalNotes = mutableStateMapOf<Int, String>()
+
+    var selectedRecipeId by mutableStateOf<Int?>(null)
+        private set
 
     fun toggleFavorite(recipeId: Int) {
         if (favoriteRecipeIds.contains(recipeId)) {
@@ -468,7 +694,9 @@ class SisaBisaViewModel(
     }
 
     fun recipeById(id: Int): Recipe? {
-        return recipes.firstOrNull { it.id == id }
+        return recipes.firstOrNull {
+            it.id == id
+        }
     }
 
     // ==========================================
@@ -512,6 +740,9 @@ class SisaBisaViewModel(
 
                     loadIngredients()
                     loadShoppingItems()
+                    loadMeals()
+                    loadFavorites()
+
                     onSuccess()
                 } else {
                     authMessage =
@@ -556,6 +787,9 @@ class SisaBisaViewModel(
 
                     loadIngredients()
                     loadShoppingItems()
+                    loadMeals()
+                    loadFavorites()
+
                     onSuccess()
                 } else {
                     authMessage = "Email atau password salah."
