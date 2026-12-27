@@ -14,8 +14,6 @@ import com.example.sisabisa.ui.viewmodel.SisaBisaViewModel
 @Composable
 fun SisaBisaNavigation() {
     val navController = rememberNavController()
-
-    // Satu ViewModel dipakai bersama oleh halaman-halaman aplikasi.
     val appViewModel: SisaBisaViewModel = viewModel()
 
     NavHost(
@@ -117,6 +115,7 @@ fun SisaBisaNavigation() {
             }
         }
 
+        // DAFTAR RESEP
         composable(Routes.RECIPES) {
             RecipeScreen(
                 vm = appViewModel,
@@ -126,63 +125,68 @@ fun SisaBisaNavigation() {
                 onSearch = {
                     navController.navigate(Routes.RECIPE_SEARCH)
                 },
-                onDetail = {
-                    navController.navigate(Routes.recipeDetail(it))
+                onDetail = { mealId ->
+                    navController.navigate(
+                        Routes.recipeDetail(mealId)
+                    )
                 }
             )
         }
 
+        // PENCARIAN RESEP
         composable(Routes.RECIPE_SEARCH) {
             RecipeSearchScreen(
                 vm = appViewModel,
                 onBack = {
                     navController.popBackStack()
                 },
-                onDetail = {
-                    navController.navigate(Routes.recipeDetail(it))
+                onDetail = { mealId ->
+                    navController.navigate(
+                        Routes.recipeDetail(mealId)
+                    )
                 }
             )
         }
 
+        // DETAIL RESEP
         composable(
             route = Routes.RECIPE_DETAIL,
             arguments = listOf(
                 navArgument("recipeId") {
-                    type = NavType.IntType
+                    type = NavType.StringType
                 }
             )
         ) { entry ->
 
-            val id = entry.arguments?.getInt("recipeId") ?: -1
+            val recipeId = entry.arguments
+                ?.getString("recipeId")
+                .orEmpty()
 
             RecipeDetailScreen(
-                recipe = appViewModel.recipeById(id),
-                isFavorite = id in appViewModel.favoriteRecipeIds,
-                personalNote = appViewModel.personalNoteFor(id),
+                recipeId = recipeId,
+                vm = appViewModel,
                 onBack = {
                     navController.popBackStack()
-                },
-                onFavorite = {
-                    appViewModel.toggleFavorite(id)
-                },
-                onSavePersonalNote = { note ->
-                    appViewModel.updatePersonalNote(id, note)
                 }
             )
         }
 
+        // RESEP FAVORIT
         composable(Routes.FAVORITES) {
             FavoritesScreen(
                 vm = appViewModel,
                 onBack = {
                     navController.popBackStack()
                 },
-                onDetail = {
-                    navController.navigate(Routes.recipeDetail(it))
+                onDetail = { mealId ->
+                    navController.navigate(
+                        Routes.recipeDetail(mealId)
+                    )
                 }
             )
         }
 
+        // DAFTAR BELANJA
         composable(Routes.SHOPPING) {
             ShoppingScreen(appViewModel) {
                 navController.popBackStack()
