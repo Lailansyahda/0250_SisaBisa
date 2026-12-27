@@ -17,7 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.sisabisa.data.model.Ingredient
-import com.example.sisabisa.data.model.Recipe
+import com.example.sisabisa.data.model.Meal
+import com.example.sisabisa.data.model.FavoriteRecipe
 import com.example.sisabisa.data.model.ShoppingItem
 import com.example.sisabisa.ui.viewmodel.SisaBisaViewModel
 import kotlinx.coroutines.delay
@@ -92,13 +93,19 @@ private fun IngredientDialog(
     onSave: (String, Double, String, String) -> Unit
 ) {
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+
     var quantity by remember {
         mutableStateOf(initial?.quantity?.toString() ?: "1")
     }
-    var unit by remember { mutableStateOf(initial?.unit ?: "pcs") }
-    var expiry by remember {
-        mutableStateOf(initial?.expiryDate ?: "2026-12-31")
+
+    var unit by remember {
+        mutableStateOf(initial?.unit ?: "pcs")
     }
+
+    var expiry by remember {
+        mutableStateOf(initial?.expiryDate ?: "")
+    }
+
     var error by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -109,22 +116,29 @@ private fun IngredientDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 OutlinedTextField(
-                    name, { name = it },
+                    value = name,
+                    onValueChange = { name = it },
                     label = { Text("Nama bahan") },
                     singleLine = true
                 )
+
                 OutlinedTextField(
-                    quantity, { quantity = it },
+                    value = quantity,
+                    onValueChange = { quantity = it },
                     label = { Text("Jumlah") },
                     singleLine = true
                 )
+
                 OutlinedTextField(
-                    unit, { unit = it },
+                    value = unit,
+                    onValueChange = { unit = it },
                     label = { Text("Satuan") },
                     singleLine = true
                 )
+
                 OutlinedTextField(
-                    expiry, { expiry = it },
+                    value = expiry,
+                    onValueChange = { expiry = it },
                     label = {
                         Text("Tanggal kedaluwarsa (YYYY-MM-DD)")
                     },
@@ -140,20 +154,22 @@ private fun IngredientDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val amount = quantity.toDoubleOrNull()
+            TextButton(
+                onClick = {
+                    val amount = quantity.toDoubleOrNull()
 
-                if (
-                    name.isBlank() ||
-                    amount == null ||
-                    amount <= 0 ||
-                    unit.isBlank()
-                ) {
-                    error = true
-                } else {
-                    onSave(name, amount, unit, expiry)
+                    if (
+                        name.isBlank() ||
+                        amount == null ||
+                        amount < 0 ||
+                        unit.isBlank()
+                    ) {
+                        error = true
+                    } else {
+                        onSave(name, amount, unit, expiry)
+                    }
                 }
-            }) {
+            ) {
                 Text("Simpan", color = Green)
             }
         },
@@ -181,9 +197,15 @@ fun StockScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Menampilkan notifikasi setelah backend memberikan hasil operasi.
+    LaunchedEffect(vm.accessToken) {
+        if (vm.accessToken != null) {
+            vm.loadIngredients()
+        }
+    }
+
     LaunchedEffect(vm.ingredientMessage) {
         val message = vm.ingredientMessage
+
         if (message.isNotBlank()) {
             snackbarHostState.showSnackbar(message)
             vm.clearIngredientMessage()
@@ -198,6 +220,7 @@ fun StockScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         PageFrame("Bahan & Stok", onBack) {
             Text("Kelola persediaan bahan makananmu.", color = Muted)
+
             Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
@@ -270,8 +293,9 @@ fun StockScreen(
                                     color = Ink,
                                     fontWeight = FontWeight.SemiBold
                                 )
+
                                 Text(
-                                    "${item.quantity} ${item.unit} â€¢ Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
+                                    "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
                                     color = Muted,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -320,14 +344,20 @@ fun StockScreen(
                 vm.addIngredient(name, qty, unit, expiry)
             } else {
                 vm.updateIngredient(
-                    editing!!, name, qty, unit, expiry
+                    editing!!,
+                    name,
+                    qty,
+                    unit,
+                    expiry
                 )
             }
+
             showDialog = false
         }
     }
 
     val itemToDelete = deleting
+
     if (itemToDelete != null) {
         AlertDialog(
             onDismissRequest = {
@@ -373,89 +403,177 @@ fun ExpiryScreen(
     vm: SisaBisaViewModel,
     onBack: () -> Unit
 ) {
+    LaunchedEffect(vm.accessToken) {
+        if (vm.accessToken != null) {
+            vm.loadIngredients()
+        }
+    }
+
     PageFrame("Pemantauan Kedaluwarsa", onBack) {
         Text(
             "Daftar bahan dan tanggal kedaluwarsanya.",
             color = Muted
         )
+
         Spacer(Modifier.height(12.dp))
 
-        vm.ingredients.sortedBy { it.expiryDate.orEmpty() }.forEach { item ->
-            val expiryDate = item.expiryDate.orEmpty()
+        vm.ingredients
+            .sortedBy { it.expiryDate.orEmpty() }
+            .forEach { item ->
 
-            val status = when {
-                expiryDate.isBlank() ->
-                    "Tanggal belum diatur"
-                expiryDate <= "2026-12-05" ->
-                    "Perlu diperiksa"
-                expiryDate <= "2026-12-10" ->
-                    "Segera digunakan"
-                else ->
-                    "Masih aman"
-            }
+                val expiryDate = item.expiryDate.orEmpty()
 
-            val statusColor = when (status) {
-                "Masih aman" -> Green
-                "Tanggal belum diatur" -> Muted
-                else -> Color(0xFFB56A16)
-            }
+                val status = when {
+                    expiryDate.isBlank() ->
+                        "Tanggal belum diatur"
 
-            Card(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                )
-            ) {
-                Row(
+                    expiryDate <= "2026-12-05" ->
+                        "Perlu diperiksa"
+
+                    expiryDate <= "2026-12-10" ->
+                        "Segera digunakan"
+
+                    else ->
+                        "Masih aman"
+                }
+
+                val statusColor = when (status) {
+                    "Masih aman" -> Green
+                    "Tanggal belum diatur" -> Muted
+                    else -> Color(0xFFB56A16)
+                }
+
+                Card(
                     Modifier
                         .fillMaxWidth()
-                        .padding(15.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.Event,
-                        null,
-                        tint = statusColor
+                        .padding(bottom = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
                     )
-
-                    Column(
+                ) {
+                    Row(
                         Modifier
-                            .weight(1f)
-                            .padding(start = 12.dp)
+                            .fillMaxWidth()
+                            .padding(15.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            item.name,
-                            color = Ink,
-                            fontWeight = FontWeight.SemiBold
+                        Icon(
+                            Icons.Default.Event,
+                            null,
+                            tint = statusColor
                         )
+
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(
+                                item.name,
+                                color = Ink,
+                                fontWeight = FontWeight.SemiBold
+                            )
+
+                            Text(
+                                if (expiryDate.isBlank()) {
+                                    "Kedaluwarsa: Belum diatur"
+                                } else {
+                                    "Kedaluwarsa: $expiryDate"
+                                },
+                                color = Muted,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+
                         Text(
-                            if (expiryDate.isBlank()) {
-                                "Kedaluwarsa: Belum diatur"
-                            } else {
-                                "Kedaluwarsa: $expiryDate"
-                            },
-                            color = Muted,
-                            style = MaterialTheme.typography.bodySmall
+                            status,
+                            color = statusColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-
-                    Text(
-                        status,
-                        color = statusColor,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
-        }
+    }
+}
 
-        Text(
-            "Catatan: status contoh menggunakan tanggal acuan demo 5 Desember 2026.",
-            color = Muted,
-            style = MaterialTheme.typography.labelSmall
-        )
+// =====================================================
+// KOMPONEN KARTU RESEP THEMEALDB
+// =====================================================
+
+@Composable
+private fun MealCard(
+    meal: Meal,
+    vm: SisaBisaViewModel,
+    onDetail: (String) -> Unit
+) {
+    val isFavorite = vm.isFavorite(meal.idMeal)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                onDetail(meal.idMeal)
+            },
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        shape = RoundedCornerShape(15.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Restaurant,
+                contentDescription = null,
+                tint = Green,
+                modifier = Modifier.size(32.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+            ) {
+                Text(
+                    meal.strMeal,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    listOfNotNull(
+                        meal.strCategory,
+                        meal.strArea
+                    ).joinToString(" • "),
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            IconButton(
+                onClick = {
+                    vm.toggleFavorite(meal)
+                }
+            ) {
+                Icon(
+                    if (isFavorite) {
+                        Icons.Default.Favorite
+                    } else {
+                        Icons.Default.FavoriteBorder
+                    },
+                    contentDescription = "Favorit",
+                    tint = if (isFavorite) {
+                        Color(0xFFE05B67)
+                    } else {
+                        Green
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -468,32 +586,94 @@ fun RecipeScreen(
     vm: SisaBisaViewModel,
     onBack: () -> Unit,
     onSearch: () -> Unit,
-    onDetail: (Int) -> Unit
+    onDetail: (String) -> Unit
 ) {
-    PageFrame("Resep", onBack) {
-        Text(
-            "Temukan ide masakan dari bahan yang tersedia.",
-            color = Muted
-        )
-        Spacer(Modifier.height(10.dp))
+    LaunchedEffect(Unit) {
+        vm.loadMeals()
+        vm.loadFavorites()
+    }
 
-        OutlinedButton(
-            onClick = onSearch,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.Search, null)
-            Spacer(Modifier.width(8.dp))
-            Text("Cari resep")
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(vm.favoriteMessage) {
+        val message = vm.favoriteMessage
+
+        if (message.isNotBlank()) {
+            snackbarHostState.showSnackbar(message)
+            vm.clearFavoriteMessage()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PageFrame("Resep", onBack) {
+            Text(
+                "Temukan ide masakan dari berbagai resep.",
+                color = Muted
+            )
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onSearch,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Search, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Cari Resep")
+            }
+
+            Text(
+                "Rekomendasi Resep",
+                modifier = Modifier.padding(vertical = 12.dp),
+                color = Ink,
+                fontWeight = FontWeight.Bold
+            )
+
+            when {
+                vm.isMealLoading && vm.meals.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Green)
+                    }
+                }
+
+                vm.meals.isEmpty() -> {
+                    EmptyMessage(
+                        vm.mealMessage.ifBlank {
+                            "Belum ada resep."
+                        }
+                    )
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
+            ) {
+                items(
+                    items = vm.meals,
+                    key = { it.idMeal }
+                ) { meal ->
+                    MealCard(
+                        meal = meal,
+                        vm = vm,
+                        onDetail = onDetail
+                    )
+                }
+            }
         }
 
-        Text(
-            "Rekomendasi resep",
-            modifier = Modifier.padding(vertical = 12.dp),
-            color = Ink,
-            fontWeight = FontWeight.Bold
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
         )
-
-        RecipeList(vm.recipes, vm, onDetail)
     }
 }
 
@@ -505,262 +685,329 @@ fun RecipeScreen(
 fun RecipeSearchScreen(
     vm: SisaBisaViewModel,
     onBack: () -> Unit,
-    onDetail: (Int) -> Unit
+    onDetail: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
 
+    LaunchedEffect(Unit) {
+        vm.loadMeals()
+        vm.loadFavorites()
+    }
+
+    LaunchedEffect(query) {
+        delay(500)
+
+        if (query.isBlank()) {
+            vm.loadMeals()
+        } else {
+            vm.searchMeals(query)
+        }
+    }
+
     PageFrame("Cari Resep", onBack) {
         OutlinedTextField(
-            query,
-            { query = it },
+            value = query,
+            onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Nama resep atau bahan") },
+            label = { Text("Nama resep") },
             leadingIcon = {
                 Icon(Icons.Default.Search, null)
             },
             singleLine = true
         )
 
-        val results = vm.recipes.filter { recipe ->
-            recipe.name.contains(query, true) ||
-                    recipe.ingredients.any {
-                        it.contains(query, true)
+        Spacer(Modifier.height(10.dp))
+
+        when {
+            vm.isMealLoading && vm.meals.isEmpty() -> {
+                CircularProgressIndicator(color = Green)
+            }
+
+            vm.meals.isEmpty() -> {
+                EmptyMessage(
+                    vm.mealMessage.ifBlank {
+                        "Resep tidak ditemukan."
                     }
+                )
+            }
         }
 
         Text(
-            "${results.size} resep ditemukan",
+            "${vm.meals.size} resep ditemukan",
             color = Muted,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(vertical = 10.dp)
+            modifier = Modifier.padding(vertical = 8.dp)
         )
 
-        RecipeList(results, vm, onDetail)
-    }
-}
-
-// =====================================================
-// KOMPONEN DAFTAR RESEP
-// =====================================================
-
-@Composable
-private fun RecipeList(
-    recipes: List<Recipe>,
-    vm: SisaBisaViewModel,
-    onDetail: (Int) -> Unit
-) {
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(bottom = 18.dp)
-    ) {
-        items(recipes, key = { it.id }) { recipe ->
-            Card(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        onDetail(recipe.id)
-                    },
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            contentPadding = PaddingValues(bottom = 20.dp)
+        ) {
+            items(
+                items = vm.meals,
+                key = { it.idMeal }
+            ) { meal ->
+                MealCard(
+                    meal = meal,
+                    vm = vm,
+                    onDetail = onDetail
                 )
-            ) {
-                Row(
-                    Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Default.Restaurant,
-                        null,
-                        tint = Green
-                    )
-
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .padding(horizontal = 10.dp)
-                    ) {
-                        Text(
-                            recipe.name,
-                            color = Ink,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            recipe.description,
-                            color = Muted,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-
-                    IconButton(onClick = {
-                        vm.toggleFavorite(recipe.id)
-                    }) {
-                        Icon(
-                            if (recipe.id in vm.favoriteRecipeIds)
-                                Icons.Default.Favorite
-                            else
-                                Icons.Default.FavoriteBorder,
-                            "Favorit",
-                            tint = Green
-                        )
-                    }
-                }
             }
         }
     }
 }
 
 // =====================================================
-// 5. DETAIL RESEP + CATATAN PRIBADI (FR-FAV-06)
+// 5. DETAIL RESEP THEMEALDB
 // =====================================================
 
 @Composable
 fun RecipeDetailScreen(
-    recipe: Recipe?,
-    isFavorite: Boolean,
-    personalNote: String,
-    onBack: () -> Unit,
-    onFavorite: () -> Unit,
-    onSavePersonalNote: (String) -> Unit
+    recipeId: String,
+    vm: SisaBisaViewModel,
+    onBack: () -> Unit
 ) {
-    if (recipe == null) {
+    var noteText by remember(recipeId) {
+        mutableStateOf("")
+    }
+
+    val favorite = vm.favoriteRecipes.firstOrNull {
+        it.externalRecipeId == recipeId
+    }
+
+    LaunchedEffect(recipeId) {
+        vm.loadMealDetail(recipeId)
+        vm.loadFavorites()
+    }
+
+    LaunchedEffect(favorite?.personalNote) {
+        noteText = favorite?.personalNote.orEmpty()
+    }
+
+    val meal = vm.selectedMeal
+    val isFavorite = vm.isFavorite(recipeId)
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(vm.favoriteMessage) {
+        val message = vm.favoriteMessage
+
+        if (message.isNotBlank()) {
+            snackbarHostState.showSnackbar(message)
+            vm.clearFavoriteMessage()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
         PageFrame("Detail Resep", onBack) {
-            EmptyMessage("Resep tidak ditemukan.")
-        }
-        return
-    }
+            when {
+                vm.isMealLoading && meal == null -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Green)
+                    }
+                }
 
-    var noteText by remember(recipe.id) {
-        mutableStateOf(personalNote)
-    }
+                meal == null -> {
+                    EmptyMessage(
+                        vm.mealMessage.ifBlank {
+                            "Detail resep tidak ditemukan."
+                        }
+                    )
+                }
 
-    var noteSaved by remember(recipe.id) {
-        mutableStateOf(false)
-    }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        item {
+                            Text(
+                                meal.strMeal,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Ink,
+                                fontWeight = FontWeight.Bold
+                            )
 
-    PageFrame("Detail Resep", onBack) {
-        Text(
-            recipe.name,
-            style = MaterialTheme.typography.headlineSmall,
-            color = Ink,
-            fontWeight = FontWeight.Bold
-        )
+                            Spacer(Modifier.height(6.dp))
 
-        Text(recipe.description, color = Muted)
+                            Text(
+                                listOfNotNull(
+                                    meal.strCategory,
+                                    meal.strArea
+                                ).joinToString(" • "),
+                                color = Muted
+                            )
+                        }
 
-        Spacer(Modifier.height(16.dp))
+                        item {
+                            Button(
+                                onClick = {
+                                    vm.toggleFavorite(meal)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Green
+                                )
+                            ) {
+                                Icon(
+                                    if (isFavorite) {
+                                        Icons.Default.Favorite
+                                    } else {
+                                        Icons.Default.FavoriteBorder
+                                    },
+                                    null
+                                )
 
-        Text(
-            "Bahan-bahan",
-            color = Ink,
-            fontWeight = FontWeight.Bold
-        )
+                                Spacer(Modifier.width(8.dp))
 
-        recipe.ingredients.forEach {
-            Text(
-                "â€¢ $it",
-                color = Muted,
-                modifier = Modifier.padding(top = 5.dp)
-            )
-        }
+                                Text(
+                                    if (isFavorite) {
+                                        "Hapus dari Favorit"
+                                    } else {
+                                        "Simpan ke Favorit"
+                                    }
+                                )
+                            }
+                        }
 
-        Spacer(Modifier.height(16.dp))
+                        item {
+                            Text(
+                                "Bahan-bahan",
+                                color = Ink,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
 
-        Text(
-            "Langkah memasak",
-            color = Ink,
-            fontWeight = FontWeight.Bold
-        )
+                            Spacer(Modifier.height(5.dp))
 
-        recipe.steps.forEachIndexed { index, step ->
-            Text(
-                "${index + 1}. $step",
-                color = Muted,
-                modifier = Modifier.padding(top = 7.dp)
-            )
-        }
+                            val ingredients = meal.getIngredientDetails()
 
-        Spacer(Modifier.height(18.dp))
+                            if (ingredients.isEmpty()) {
+                                Text(
+                                    "Informasi bahan belum tersedia.",
+                                    color = Muted
+                                )
+                            } else {
+                                ingredients.forEach { ingredient ->
+                                    Text(
+                                        "• $ingredient",
+                                        color = Muted,
+                                        modifier = Modifier.padding(vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
 
-        Button(
-            onClick = onFavorite,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Green
-            )
-        ) {
-            Icon(
-                if (isFavorite)
-                    Icons.Default.Favorite
-                else
-                    Icons.Default.FavoriteBorder,
-                null
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (isFavorite)
-                    "Hapus dari Favorit"
-                else
-                    "Simpan ke Favorit"
-            )
-        }
+                        item {
+                            Text(
+                                "Cara Memasak",
+                                color = Ink,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
 
-        // Catatan pribadi hanya tersedia untuk resep favorit.
-        if (isFavorite) {
-            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(5.dp))
 
-            Text(
-                "Catatan Saya",
-                color = Ink,
-                fontWeight = FontWeight.Bold
-            )
+                            val steps = meal.strInstructions
+                                .orEmpty()
+                                .split("\n")
+                                .map { it.trim() }
+                                .filter { it.isNotBlank() }
 
-            Text(
-                "Tambahkan atau ubah catatan pribadi untuk resep favorit ini.",
-                color = Muted,
-                style = MaterialTheme.typography.bodySmall
-            )
+                            if (steps.isEmpty()) {
+                                Text(
+                                    "Instruksi memasak belum tersedia.",
+                                    color = Muted
+                                )
+                            } else {
+                                steps.forEachIndexed { index, step ->
+                                    Text(
+                                        "${index + 1}. $step",
+                                        color = Muted,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
 
-            Spacer(Modifier.height(8.dp))
+                        if (isFavorite) {
+                            item {
+                                HorizontalDivider()
 
-            OutlinedTextField(
-                value = noteText,
-                onValueChange = {
-                    noteText = it
-                    noteSaved = false
-                },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = {
-                    Text("Contoh: Kurangi garam, tambahkan cabai...")
-                },
-                minLines = 3,
-                maxLines = 5
-            )
+                                Text(
+                                    "Catatan Saya",
+                                    color = Ink,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
 
-            Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "Simpan catatan pribadi untuk resep ini.",
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
 
-            Button(
-                onClick = {
-                    onSavePersonalNote(noteText)
-                    noteSaved = true
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Green
-                )
-            ) {
-                Icon(Icons.Default.Save, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Simpan Catatan")
+                                OutlinedTextField(
+                                    value = noteText,
+                                    onValueChange = {
+                                        noteText = it
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = {
+                                        Text(
+                                            "Contoh: Kurangi garam, tambah cabai..."
+                                        )
+                                    },
+                                    minLines = 3,
+                                    maxLines = 5
+                                )
+
+                                Button(
+                                    onClick = {
+                                        vm.updateFavoriteNote(
+                                            recipeId,
+                                            noteText
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Green
+                                    )
+                                ) {
+                                    Icon(Icons.Default.Save, null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Simpan Catatan")
+                                }
+                            }
+                        }
+
+                        if (!meal.strSource.isNullOrBlank()) {
+                            item {
+                                Text(
+                                    "Sumber resep: ${meal.strSource}",
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
             }
-
-            if (noteSaved) {
-                Text(
-                    "Catatan berhasil disimpan.",
-                    color = Green,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
     }
 }
 
@@ -772,23 +1019,127 @@ fun RecipeDetailScreen(
 fun FavoritesScreen(
     vm: SisaBisaViewModel,
     onBack: () -> Unit,
-    onDetail: (Int) -> Unit
+    onDetail: (String) -> Unit
 ) {
-    val favorites = vm.recipes.filter {
-        it.id in vm.favoriteRecipeIds
+    LaunchedEffect(Unit) {
+        vm.loadFavorites()
     }
 
-    PageFrame("Favorit", onBack) {
-        Text("Resep yang kamu simpan.", color = Muted)
-        Spacer(Modifier.height(12.dp))
+    val snackbarHostState = remember { SnackbarHostState() }
 
-        if (favorites.isEmpty()) {
-            EmptyMessage(
-                "Belum ada resep favorit. Simpan resep dari halaman Resep."
+    LaunchedEffect(vm.favoriteMessage) {
+        val message = vm.favoriteMessage
+
+        if (message.isNotBlank()) {
+            snackbarHostState.showSnackbar(message)
+            vm.clearFavoriteMessage()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        PageFrame("Resep Favorit", onBack) {
+            Text(
+                "Kumpulan resep yang kamu simpan.",
+                color = Muted
             )
+
+            Spacer(Modifier.height(12.dp))
+
+            when {
+                vm.isFavoriteLoading && vm.favoriteRecipes.isEmpty() -> {
+                    CircularProgressIndicator(color = Green)
+                }
+
+                vm.favoriteRecipes.isEmpty() -> {
+                    EmptyMessage(
+                        "Belum ada resep favorit. Simpan resep dari halaman Resep."
+                    )
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                contentPadding = PaddingValues(bottom = 20.dp)
+            ) {
+                items(
+                    items = vm.favoriteRecipes,
+                    key = { it.id }
+                ) { favorite ->
+
+                    FavoriteCard(
+                        favorite = favorite,
+                        onClick = {
+                            onDetail(favorite.externalRecipeId)
+                        }
+                    )
+                }
+            }
         }
 
-        RecipeList(favorites, vm, onDetail)
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun FavoriteCard(
+    favorite: FavoriteRecipe,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White
+        ),
+        shape = RoundedCornerShape(15.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Favorite,
+                contentDescription = null,
+                tint = Color(0xFFE05B67),
+                modifier = Modifier.size(30.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+            ) {
+                Text(
+                    favorite.recipeName,
+                    color = Ink,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    favorite.personalNote
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Belum ada catatan pribadi",
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2
+                )
+            }
+
+            Icon(
+                Icons.Default.ChevronRight,
+                contentDescription = "Lihat detail",
+                tint = Green
+            )
+        }
     }
 }
 
@@ -805,12 +1156,15 @@ private fun ShoppingDialog(
     var name by remember {
         mutableStateOf(initial?.name.orEmpty())
     }
+
     var quantity by remember {
         mutableStateOf(initial?.quantity?.toString() ?: "1")
     }
+
     var unit by remember {
         mutableStateOf(initial?.unit ?: "pcs")
     }
+
     var error by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -821,17 +1175,22 @@ private fun ShoppingDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 OutlinedTextField(
-                    name, { name = it },
+                    value = name,
+                    onValueChange = { name = it },
                     label = { Text("Nama item") },
                     singleLine = true
                 )
+
                 OutlinedTextField(
-                    quantity, { quantity = it },
+                    value = quantity,
+                    onValueChange = { quantity = it },
                     label = { Text("Jumlah") },
                     singleLine = true
                 )
+
                 OutlinedTextField(
-                    unit, { unit = it },
+                    value = unit,
+                    onValueChange = { unit = it },
                     label = { Text("Satuan") },
                     singleLine = true
                 )
@@ -845,20 +1204,22 @@ private fun ShoppingDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val amount = quantity.toDoubleOrNull()
+            TextButton(
+                onClick = {
+                    val amount = quantity.toDoubleOrNull()
 
-                if (
-                    name.isBlank() ||
-                    amount == null ||
-                    amount <= 0 ||
-                    unit.isBlank()
-                ) {
-                    error = true
-                } else {
-                    onSave(name, amount, unit)
+                    if (
+                        name.isBlank() ||
+                        amount == null ||
+                        amount <= 0 ||
+                        unit.isBlank()
+                    ) {
+                        error = true
+                    } else {
+                        onSave(name, amount, unit)
+                    }
                 }
-            }) {
+            ) {
                 Text("Simpan", color = Green)
             }
         },
@@ -874,10 +1235,6 @@ private fun ShoppingDialog(
 // 7. HALAMAN DAFTAR BELANJA
 // =====================================================
 
-// =====================================================
-// 7. HALAMAN DAFTAR BELANJA
-// =====================================================
-
 @Composable
 fun ShoppingScreen(
     vm: SisaBisaViewModel,
@@ -886,21 +1243,23 @@ fun ShoppingScreen(
     var query by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ShoppingItem?>(null) }
-    val checkedItems = remember { mutableStateListOf<Int>() }
-    val coroutineScope = rememberCoroutineScope()
 
+    val checkedItems = remember {
+        mutableStateListOf<Int>()
+    }
+
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Muat ulang daftar belanja ketika token login tersedia/berubah.
     LaunchedEffect(vm.accessToken) {
         if (vm.accessToken != null) {
             vm.loadShoppingItems()
         }
     }
 
-    // Tampilkan pesan sukses atau gagal dari ViewModel.
     LaunchedEffect(vm.shoppingMessage) {
         val message = vm.shoppingMessage
+
         if (message.isNotBlank()) {
             snackbarHostState.showSnackbar(message)
             vm.clearShoppingMessage()
@@ -1001,9 +1360,13 @@ fun ShoppingScreen(
                             ) {
                                 Text(
                                     text = item.name,
-                                    color = if (checkedItems.contains(item.id)) Muted else Ink,
+                                    color = if (
+                                        checkedItems.contains(item.id)
+                                    ) Muted else Ink,
                                     fontWeight = FontWeight.SemiBold,
-                                    textDecoration = if (checkedItems.contains(item.id)) {
+                                    textDecoration = if (
+                                        checkedItems.contains(item.id)
+                                    ) {
                                         TextDecoration.LineThrough
                                     } else {
                                         TextDecoration.None
@@ -1017,7 +1380,6 @@ fun ShoppingScreen(
                                 )
                             }
 
-                            // Tombol edit tetap tersedia.
                             IconButton(
                                 onClick = {
                                     editing = item
@@ -1031,12 +1393,15 @@ fun ShoppingScreen(
                                 )
                             }
 
-                            // Tampilkan centang sebentar sebelum item dihapus.
                             Checkbox(
                                 checked = checkedItems.contains(item.id),
                                 onCheckedChange = { checked ->
-                                    if (checked && !checkedItems.contains(item.id)) {
+                                    if (
+                                        checked &&
+                                        !checkedItems.contains(item.id)
+                                    ) {
                                         checkedItems.add(item.id)
+
                                         coroutineScope.launch {
                                             delay(1000)
                                             vm.markPurchased(item.id)
@@ -1069,7 +1434,6 @@ fun ShoppingScreen(
         )
     }
 
-    // Dialog tambah dan edit item belanja.
     if (showDialog) {
         ShoppingDialog(
             initial = editing,
