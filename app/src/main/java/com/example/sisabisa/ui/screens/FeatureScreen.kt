@@ -143,7 +143,7 @@ private fun IngredientDialog(
                 if (
                     name.isBlank() ||
                     amount == null ||
-                    amount < 0 ||
+                    amount <= 0 ||
                     unit.isBlank()
                 ) {
                     error = true
@@ -268,7 +268,7 @@ fun StockScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
+                                    "${item.quantity} ${item.unit} â€¢ Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
                                     color = Muted,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -654,7 +654,7 @@ fun RecipeDetailScreen(
 
         recipe.ingredients.forEach {
             Text(
-                "• $it",
+                "â€¢ $it",
                 color = Muted,
                 modifier = Modifier.padding(top = 5.dp)
             )
@@ -848,7 +848,7 @@ private fun ShoppingDialog(
                 if (
                     name.isBlank() ||
                     amount == null ||
-                    amount < 0 ||
+                    amount <= 0 ||
                     unit.isBlank()
                 ) {
                     error = true
@@ -871,6 +871,10 @@ private fun ShoppingDialog(
 // 7. HALAMAN DAFTAR BELANJA
 // =====================================================
 
+// =====================================================
+// 7. HALAMAN DAFTAR BELANJA
+// =====================================================
+
 @Composable
 fun ShoppingScreen(
     vm: SisaBisaViewModel,
@@ -879,133 +883,246 @@ fun ShoppingScreen(
     var query by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ShoppingItem?>(null) }
+    var deletingItem by remember { mutableStateOf<ShoppingItem?>(null) }
 
-    val filtered = vm.shoppingItems.filter {
-        it.name.contains(query, true)
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Muat ulang daftar belanja ketika token login tersedia/berubah.
+    LaunchedEffect(vm.accessToken) {
+        if (vm.accessToken != null) {
+            vm.loadShoppingItems()
+        }
     }
 
-    PageFrame("Daftar Belanja", onBack) {
-        Text("Catat kebutuhan belanja dapurmu.", color = Muted)
-        Spacer(Modifier.height(10.dp))
-
-        OutlinedTextField(
-            query,
-            { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Cari item belanja") },
-            leadingIcon = {
-                Icon(Icons.Default.Search, null)
-            },
-            singleLine = true
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                editing = null
-                showDialog = true
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Green
-            )
-        ) {
-            Icon(Icons.Default.Add, null)
-            Spacer(Modifier.width(6.dp))
-            Text("Tambah Item")
+    // Tampilkan pesan sukses atau gagal dari ViewModel.
+    LaunchedEffect(vm.shoppingMessage) {
+        val message = vm.shoppingMessage
+        if (message.isNotBlank()) {
+            snackbarHostState.showSnackbar(message)
+            vm.clearShoppingMessage()
         }
+    }
 
-        Spacer(Modifier.height(8.dp))
+    val filtered = vm.shoppingItems.filter {
+        it.name.contains(query, ignoreCase = true)
+    }
 
-        if (filtered.isEmpty()) {
-            EmptyMessage(
-                "Daftar belanja kosong atau item tidak ditemukan."
+    Box(modifier = Modifier.fillMaxSize()) {
+        PageFrame("Daftar Belanja", onBack) {
+            Text(
+                "Catat kebutuhan belanja dapurmu.",
+                color = Muted
             )
-        }
 
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 16.dp)
-        ) {
-            items(filtered, key = { it.id }) { item ->
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    )
-                ) {
-                    Row(
-                        Modifier
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Cari item belanja") },
+                leadingIcon = {
+                    Icon(Icons.Default.Search, contentDescription = null)
+                },
+                singleLine = true
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Button(
+                onClick = {
+                    editing = null
+                    showDialog = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Green
+                )
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Tambah Item")
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            when {
+                vm.isShoppingLoading && vm.shoppingItems.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .padding(8.dp)
+                        CircularProgressIndicator(color = Green)
+                    }
+                }
+
+                filtered.isEmpty() -> {
+                    EmptyMessage(
+                        if (query.isBlank()) {
+                            "Daftar belanja masih kosong."
+                        } else {
+                            "Item tidak ditemukan."
+                        }
+                    )
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                items(
+                    items = filtered,
+                    key = { it.id }
+                ) { item ->
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(15.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                item.name,
-                                color = Ink,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "${item.quantity} ${item.unit} • ${item.source}",
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(8.dp)
+                            ) {
+                                Text(
+                                    text = item.name,
+                                    color = Ink,
+                                    fontWeight = FontWeight.SemiBold
+                                )
 
-                        IconButton(onClick = {
-                            editing = item
-                            showDialog = true
-                        }) {
-                            Icon(Icons.Default.Edit, "Edit", tint = Green)
-                        }
+                                Text(
+                                    text = "${item.quantity} ${item.unit} • ${item.source}",
+                                    color = Muted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
 
-                        IconButton(onClick = {
-                            vm.deleteShoppingItem(item.id)
-                        }) {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                "Hapus",
-                                tint = Muted
-                            )
-                        }
+                            IconButton(
+                                onClick = {
+                                    editing = item
+                                    showDialog = true
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = "Edit",
+                                    tint = Green
+                                )
+                            }
 
-                        IconButton(onClick = {
-                            vm.markPurchased(item.id)
-                        }) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                "Tandai dibeli",
-                                tint = Green
-                            )
+                            IconButton(
+                                onClick = {
+                                    deletingItem = item
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = "Hapus",
+                                    tint = Muted
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    vm.markPurchased(item.id)
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Default.CheckCircle,
+                                    contentDescription = "Tandai dibeli",
+                                    tint = Green
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            Text(
+                text = "Menandai dibeli menghapus item dari daftar aktif dan tidak otomatis menambah stok.",
+                color = Muted,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
 
-        Text(
-            "Menandai dibeli menghapus item dari daftar aktif dan tidak otomatis menambah stok.",
-            color = Muted,
-            style = MaterialTheme.typography.labelSmall
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp)
         )
     }
 
+    // Dialog tambah dan edit item belanja.
     if (showDialog) {
         ShoppingDialog(
-            editing,
-            onDismiss = { showDialog = false }
-        ) { name, qty, unit ->
-            if (editing == null) {
-                vm.addShoppingItem(name, qty, unit)
-            } else {
-                vm.updateShoppingItem(editing!!, name, qty, unit)
+            initial = editing,
+            onDismiss = {
+                showDialog = false
             }
+        ) { name, quantity, unit ->
+            if (editing == null) {
+                vm.addShoppingItem(name, quantity, unit)
+            } else {
+                vm.updateShoppingItem(
+                    item = editing!!,
+                    name = name,
+                    quantity = quantity,
+                    unit = unit
+                )
+            }
+
             showDialog = false
         }
+    }
+
+    // Dialog konfirmasi sebelum menghapus item.
+    deletingItem?.let { item ->
+        AlertDialog(
+            onDismissRequest = {
+                deletingItem = null
+            },
+            title = {
+                Text("Hapus Item?")
+            },
+            text = {
+                Text(
+                    "Yakin ingin menghapus ${item.name} dari daftar belanja?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.deleteShoppingItem(item.id)
+                        deletingItem = null
+                    }
+                ) {
+                    Text(
+                        "Ya, Hapus",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        deletingItem = null
+                    }
+                ) {
+                    Text("Batal", color = Green)
+                }
+            }
+        )
     }
 }
