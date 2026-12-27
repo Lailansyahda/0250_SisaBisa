@@ -13,7 +13,7 @@ object Routes {
     const val FAVORITES = "favorites"
     const val SHOPPING = "shopping"
 
-    fun recipeDetail(id: Int): String {
+    fun recipeDetail(id: String): String {
         return "recipe_detail/$id"
     }
 }
