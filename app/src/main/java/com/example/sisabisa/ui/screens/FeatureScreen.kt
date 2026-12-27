@@ -883,7 +883,6 @@ fun ShoppingScreen(
     var query by remember { mutableStateOf("") }
     var showDialog by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ShoppingItem?>(null) }
-    var deletingItem by remember { mutableStateOf<ShoppingItem?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -1008,6 +1007,7 @@ fun ShoppingScreen(
                                 )
                             }
 
+                            // Tombol edit tetap tersedia.
                             IconButton(
                                 onClick = {
                                     editing = item
@@ -1021,36 +1021,26 @@ fun ShoppingScreen(
                                 )
                             }
 
-                            IconButton(
-                                onClick = {
-                                    deletingItem = item
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Default.DeleteOutline,
-                                    contentDescription = "Hapus",
-                                    tint = Muted
+                            // Centang untuk menghapus item dari daftar aktif.
+                            Checkbox(
+                                checked = false,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        vm.markPurchased(item.id)
+                                    }
+                                },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = Green,
+                                    uncheckedColor = Green
                                 )
-                            }
-
-                            IconButton(
-                                onClick = {
-                                    vm.markPurchased(item.id)
-                                }
-                            ) {
-                                Icon(
-                                    Icons.Default.CheckCircle,
-                                    contentDescription = "Tandai dibeli",
-                                    tint = Green
-                                )
-                            }
+                            )
                         }
                     }
                 }
             }
 
             Text(
-                text = "Menandai dibeli menghapus item dari daftar aktif dan tidak otomatis menambah stok.",
+                text = "Centang item jika sudah dibeli. Item akan dihapus dari daftar belanja aktif dan tidak otomatis menambah stok.",
                 color = Muted,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -1085,44 +1075,5 @@ fun ShoppingScreen(
 
             showDialog = false
         }
-    }
-
-    // Dialog konfirmasi sebelum menghapus item.
-    deletingItem?.let { item ->
-        AlertDialog(
-            onDismissRequest = {
-                deletingItem = null
-            },
-            title = {
-                Text("Hapus Item?")
-            },
-            text = {
-                Text(
-                    "Yakin ingin menghapus ${item.name} dari daftar belanja?"
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        vm.deleteShoppingItem(item.id)
-                        deletingItem = null
-                    }
-                ) {
-                    Text(
-                        "Ya, Hapus",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        deletingItem = null
-                    }
-                ) {
-                    Text("Batal", color = Green)
-                }
-            }
-        )
     }
 }
