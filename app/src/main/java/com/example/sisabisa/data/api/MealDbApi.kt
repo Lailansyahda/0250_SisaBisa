@@ -13,7 +13,13 @@ interface MealDbApi {
         @Query("s") search: String
     ): Response<MealResponse>
 
-    // Mengambil detail resep berdasarkan ID TheMealDB
+    // Mencari resep berdasarkan bahan makanan
+    @GET("api/json/v1/1/filter.php")
+    suspend fun filterMealsByIngredient(
+        @Query("i") ingredient: String
+    ): Response<MealResponse>
+
+    // Mengambil detail resep berdasarkan ID
     @GET("api/json/v1/1/lookup.php")
     suspend fun getMealDetail(
         @Query("i") mealId: String
