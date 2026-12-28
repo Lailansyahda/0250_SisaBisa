@@ -107,7 +107,6 @@ class MealRepository(
         return ingredientTranslations[normalized] ?: normalized
     }
 
-    // Menyamakan bentuk tunggal, jamak, dan variasi nama bahan.
     private fun canonicalIngredient(name: String): String {
         val normalized = normalizeIngredient(name)
 
@@ -136,7 +135,6 @@ class MealRepository(
         }
     }
 
-    // Membandingkan bahan berdasarkan nama bahan yang sudah dinormalisasi.
     private fun isIngredientMatch(
         available: String,
         recipeIngredient: String
@@ -151,8 +149,11 @@ class MealRepository(
                 availableCanonical == recipeCanonical
     }
 
+    // Pencarian resep berdasarkan nama dengan dukungan bahasa Indonesia.
     suspend fun searchMeals(keyword: String): List<Meal> {
-        val response = api.searchMeals(keyword)
+        val translatedKeyword = translateIngredient(keyword)
+
+        val response = api.searchMeals(translatedKeyword)
 
         if (!response.isSuccessful) {
             throw Exception(
@@ -163,6 +164,7 @@ class MealRepository(
         return response.body()?.meals.orEmpty()
     }
 
+    // Pencarian resep berdasarkan bahan.
     suspend fun filterMealsByIngredient(
         ingredient: String
     ): List<Meal> {
@@ -182,11 +184,11 @@ class MealRepository(
         return response.body()?.meals.orEmpty()
     }
 
+    // Rekomendasi resep berdasarkan stok pengguna.
     suspend fun getRecommendedMeals(
         availableIngredients: List<String>
     ): List<RecommendedMeal> {
 
-        // Mengambil bahan stok pengguna yang tidak kosong.
         val ingredients = availableIngredients
             .filter { it.isNotBlank() }
             .distinctBy {
@@ -197,7 +199,6 @@ class MealRepository(
             return emptyList()
         }
 
-        // Mengambil kandidat resep berdasarkan bahan yang tersedia.
         val candidateMeals = mutableMapOf<String, Meal>()
 
         for (ingredient in ingredients) {
@@ -210,13 +211,10 @@ class MealRepository(
 
         val recommendedMeals = mutableListOf<RecommendedMeal>()
 
-        // Mengambil detail resep agar daftar bahan lengkap tersedia.
         for (candidate in candidateMeals.values.take(20)) {
 
             val detail = getMealDetail(candidate.idMeal)
 
-            // Memisahkan nama bahan dari takarannya.
-            // Format dari Meal.kt adalah: "Chicken Breast - 500g".
             val recipeIngredients = detail.getIngredientDetails()
                 .map { ingredient ->
                     ingredient.substringBefore(" - ").trim()
@@ -230,7 +228,6 @@ class MealRepository(
                 continue
             }
 
-            // Menghitung bahan resep yang tersedia di stok pengguna.
             val matchedRecipeIngredients = recipeIngredients.filter { recipeIngredient ->
                 ingredients.any { available ->
                     isIngredientMatch(
@@ -240,7 +237,6 @@ class MealRepository(
                 }
             }
 
-            // Menampilkan nama bahan stok pengguna yang cocok.
             val matchedIngredients = ingredients.filter { available ->
                 matchedRecipeIngredients.any { recipeIngredient ->
                     isIngredientMatch(
@@ -250,7 +246,6 @@ class MealRepository(
                 }
             }
 
-            // Menghitung persentase kecocokan bahan.
             if (matchedRecipeIngredients.isNotEmpty()) {
 
                 val percentage = (
@@ -273,6 +268,7 @@ class MealRepository(
         }
     }
 
+    // Mengambil detail resep.
     suspend fun getMealDetail(mealId: String): Meal {
         val response = api.getMealDetail(mealId)
 
@@ -286,6 +282,7 @@ class MealRepository(
             ?: throw Exception("Detail resep tidak ditemukan")
     }
 
+    // Mengambil resep acak.
     suspend fun getRandomMeal(): Meal {
         val response = api.getRandomMeal()
 
