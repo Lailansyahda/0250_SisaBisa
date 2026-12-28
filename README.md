@@ -46,3 +46,21 @@ Berikut adalah linimasa pengembangan proyek akhir SisaBisa yang direkonstruksi b
 - **Pengujian API Daftar Belanja dan Resep Favorit** (`5ee0671`, `12f1743`): Pengujian endpoint penambahan, pengambilan, pengubahan, dan penghapusan data, termasuk pengujian respons ketika resep yang sama ditambahkan kembali ke daftar favorit untuk memastikan data duplikat dapat ditangani.
 - **Dokumentasi Backend** (`f8123b9`): Pembaruan README pada repository untuk mendokumentasikan konfigurasi backend dan informasi API yang telah dikembangkan sebagai panduan penggunaan dan pengembangan proyek.
 - **Persiapan Integrasi Retrofit** (`1c6fe26`): Penambahan dependency Retrofit dan Gson Converter pada konfigurasi Gradle aplikasi Android sebagai persiapan untuk menghubungkan aplikasi Kotlin dengan backend melalui REST API.
+
+📅 **Minggu 7 (22–25 Desember 2026)**
+- **Konfigurasi Akses Jaringan** (`663f1b1`): Penambahan izin internet dan pengaktifan *cleartext traffic* pada Android Manifest.
+- **Integrasi API Autentikasi** (`f7604b4`, `0b60aa0`, `c33666e`, `f0826fd`, `13fe421`): Pembuatan model autentikasi, `AuthApi`, `RetrofitClient`, dan `AuthRepository`, serta fungsi registrasi dan login di ViewModel.
+- **Antarmuka & Navigasi** (`781caef`, `55626cf`, `7754ff6`, `ef49134`): Penambahan `SisaBisaViewModel`, Welcome, Login, dan Register Screen, serta navigasi aplikasi dan penghapusan tombol logout bawah.
+- **Integrasi Manajemen Bahan Makanan** (`83dedf3`, `0037ea3`, `705b65f`, `e8a5d2b`, `4d32d5d`): Pembuatan API dan repository bahan, perluasan model `Ingredient`, perbaikan respons hapus, serta penghubungan dengan backend.
+- **Penyempurnaan Antarmuka Stok** (`f243802`, `bdf56fc`, `762f45e`): Penambahan layar fitur utama, snackbar, konfirmasi hapus, dan pengelolaan pesan status.
+- **Integrasi API Daftar Belanja** (`83c6130`, `ca4c1a4`, `0256ac7`): Pembuatan `ShoppingApi` dan `ShoppingRepository`, serta penghubungan daftar belanja dengan backend.
+
+📅 **Minggu 8 (27–28 Desember 2026)**
+- **Penyempurnaan Daftar Belanja** (`f45a507`, `34cc05c`, `ae8f78d`, `3406b96`): Penghubungan `ShoppingScreen` dengan backend, penambahan snackbar, konfirmasi hapus, checkbox tandai dibeli, dan efek coretan.
+- **Integrasi Resep Favorit** (`98cb6f7`, `2837d72`, `07da1ba`, `d9bbbbf`): Pembuatan API, model, dan repository resep favorit, serta integrasinya pada layar resep, detail, dan favorit.
+- **Integrasi TheMealDB** (`9855eea`, `3df442f`, `49ac3b8`, `ee0ea5a`, `9a20284`): Penambahan model, API, repository, dan instance Retrofit untuk resep, serta penghubungannya dengan ViewModel.
+- **Penyesuaian Navigasi Resep** (`5dcbf07`, `3470b8f`): Perubahan ID detail resep menjadi `String` dan pengiriman ViewModel ke `RecipeDetailScreen`.
+- **Pemulihan Sesi & Logout** (`3f13640`, `b469638`, `e5acac0`): Penyimpanan sesi dengan DataStore, pemulihan sesi saat aplikasi dibuka, dan penanganan logout.
+- **Rekomendasi Resep** (`5d67456`, `96b391d`, `f65c36d`, `79cdf34`): Penambahan rekomendasi resep berdasarkan stok, gambar resep dengan Coil, dan *date picker* kedaluwarsa.
+- **Pencarian Bahasa Indonesia** (`539793d`): Dukungan pencarian resep dengan kata kunci bahasa Indonesia sesuai daftar terjemahan.
+- **Konfigurasi & Beranda** (`5ad7399`, `c0c3bbe`, `3095779`): Penambahan DataStore, Coil, *desugaring*, version catalog, dan pembaruan halaman beranda.
