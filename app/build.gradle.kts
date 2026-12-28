@@ -32,6 +32,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+
+        // Mendukung java.time pada Android API di bawah 26
+        isCoreLibraryDesugaringEnabled = true
     }
 
     buildFeatures {
@@ -57,6 +60,16 @@ dependencies {
     // Retrofit untuk koneksi API
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+    // Dukungan java.time untuk minSdk di bawah API 26
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
+    // sesi data store
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
+
+    // coil
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
 
     testImplementation(libs.junit)
 
