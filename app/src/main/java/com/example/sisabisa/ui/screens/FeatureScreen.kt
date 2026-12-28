@@ -12,22 +12,86 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.example.sisabisa.data.model.Ingredient
 import com.example.sisabisa.data.model.Meal
 import com.example.sisabisa.data.model.FavoriteRecipe
+import com.example.sisabisa.data.model.RecommendedMeal
 import com.example.sisabisa.data.model.ShoppingItem
 import com.example.sisabisa.ui.viewmodel.SisaBisaViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val Green = Color(0xFF347A45)
 private val Ink = Color(0xFF203126)
 private val Muted = Color(0xFF718075)
 private val Page = Color(0xFFF8FAF6)
+
+private val WIB = ZoneId.of("Asia/Jakarta")
+
+private val IndonesianDateFormatter =
+    DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale("id", "ID"))
+
+// =====================================================
+// HELPER TANGGAL
+// =====================================================
+
+private fun parseExpiryDate(value: String?): LocalDate? {
+    if (value.isNullOrBlank()) return null
+
+    val cleaned = value.trim()
+
+    return runCatching {
+        if (cleaned.length == 10) {
+            LocalDate.parse(cleaned)
+        } else {
+            runCatching {
+                Instant.parse(cleaned)
+                    .atZone(WIB)
+                    .toLocalDate()
+            }.getOrElse {
+                OffsetDateTime.parse(cleaned)
+                    .atZoneSameInstant(WIB)
+                    .toLocalDate()
+            }
+        }
+    }.getOrNull()
+}
+
+private fun dateToMillis(date: LocalDate): Long {
+    return date.atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
+}
+
+private fun millisToDate(millis: Long): String {
+    return Instant.ofEpochMilli(millis)
+        .atZone(ZoneOffset.UTC)
+        .toLocalDate()
+        .toString()
+}
+
+private fun formatExpiryDate(value: String?): String {
+    val date = parseExpiryDate(value) ?: return "Belum diatur"
+    return date.format(IndonesianDateFormatter)
+}
+
+private fun todayWib(): LocalDate {
+    return LocalDate.now(WIB)
+}
 
 // =====================================================
 // KOMPONEN DASAR
@@ -92,21 +156,29 @@ private fun IngredientDialog(
     onDismiss: () -> Unit,
     onSave: (String, Double, String, String) -> Unit
 ) {
-    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
+    var name by remember(initial?.id) {
+        mutableStateOf(initial?.name.orEmpty())
+    }
 
-    var quantity by remember {
+    var quantity by remember(initial?.id) {
         mutableStateOf(initial?.quantity?.toString() ?: "1")
     }
 
-    var unit by remember {
+    var unit by remember(initial?.id) {
         mutableStateOf(initial?.unit ?: "pcs")
     }
 
-    var expiry by remember {
-        mutableStateOf(initial?.expiryDate ?: "")
+    var expiry by remember(initial?.id, initial?.expiryDate) {
+        mutableStateOf(
+            parseExpiryDate(initial?.expiryDate)?.toString().orEmpty()
+        )
     }
 
     var error by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var dateError by remember { mutableStateOf(false) }
+
+    val today = todayWib()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -138,16 +210,42 @@ private fun IngredientDialog(
 
                 OutlinedTextField(
                     value = expiry,
-                    onValueChange = { expiry = it },
-                    label = {
-                        Text("Tanggal kedaluwarsa (YYYY-MM-DD)")
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showDatePicker = true
+                        },
+                    label = { Text("Tanggal kedaluwarsa") },
+                    placeholder = {
+                        Text("Pilih tanggal kedaluwarsa")
+                    },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                showDatePicker = true
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.CalendarMonth,
+                                contentDescription = "Pilih tanggal"
+                            )
+                        }
                     },
                     singleLine = true
                 )
 
                 if (error) {
                     Text(
-                        "Isi nama, jumlah valid, dan satuan.",
+                        "Isi nama, jumlah valid, dan satuan dengan benar.",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                if (dateError) {
+                    Text(
+                        "Tanggal kedaluwarsa tidak boleh sebelum hari ini.",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -157,6 +255,13 @@ private fun IngredientDialog(
             TextButton(
                 onClick = {
                     val amount = quantity.toDoubleOrNull()
+                    val parsedExpiry = parseExpiryDate(expiry)
+
+                    val invalidExpiry = expiry.isNotBlank() &&
+                            (
+                                    parsedExpiry == null ||
+                                            parsedExpiry.isBefore(today)
+                                    )
 
                     if (
                         name.isBlank() ||
@@ -165,6 +270,10 @@ private fun IngredientDialog(
                         unit.isBlank()
                     ) {
                         error = true
+                        dateError = false
+                    } else if (invalidExpiry) {
+                        dateError = true
+                        error = false
                     } else {
                         onSave(name, amount, unit, expiry)
                     }
@@ -179,6 +288,67 @@ private fun IngredientDialog(
             }
         }
     )
+
+    if (showDatePicker) {
+        val initialDate = parseExpiryDate(expiry) ?: today
+
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = dateToMillis(
+                if (initialDate.isBefore(today)) today else initialDate
+            ),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(
+                    utcTimeMillis: Long
+                ): Boolean {
+                    val selectedDate = LocalDate.parse(
+                        millisToDate(utcTimeMillis)
+                    )
+
+                    return !selectedDate.isBefore(today)
+                }
+            }
+        )
+
+        DatePickerDialog(
+            onDismissRequest = {
+                showDatePicker = false
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { selected ->
+                            expiry = millisToDate(selected)
+                            dateError = false
+                        }
+
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Pilih", color = Green)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Batal")
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = {
+                    Text("Pilih tanggal kedaluwarsa")
+                },
+                headline = {
+                    Text("Tanggal EXP")
+                },
+                showModeToggle = false
+            )
+        }
+    }
 }
 
 // =====================================================
@@ -219,7 +389,10 @@ fun StockScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         PageFrame("Bahan & Stok", onBack) {
-            Text("Kelola persediaan bahan makananmu.", color = Muted)
+            Text(
+                "Kelola persediaan bahan makananmu.",
+                color = Muted
+            )
 
             Spacer(Modifier.height(10.dp))
 
@@ -295,7 +468,7 @@ fun StockScreen(
                                 )
 
                                 Text(
-                                    "${item.quantity} ${item.unit} • Kedaluwarsa ${item.expiryDate ?: "Belum diatur"}",
+                                    "${item.quantity} ${item.unit} • Kedaluwarsa ${formatExpiryDate(item.expiryDate)}",
                                     color = Muted,
                                     style = MaterialTheme.typography.bodySmall
                                 )
@@ -307,7 +480,11 @@ fun StockScreen(
                                     showDialog = true
                                 }
                             ) {
-                                Icon(Icons.Default.Edit, "Edit", tint = Green)
+                                Icon(
+                                    Icons.Default.Edit,
+                                    "Edit",
+                                    tint = Green
+                                )
                             }
 
                             IconButton(
@@ -338,7 +515,9 @@ fun StockScreen(
     if (showDialog) {
         IngredientDialog(
             initial = editing,
-            onDismiss = { showDialog = false }
+            onDismiss = {
+                showDialog = false
+            }
         ) { name, qty, unit, expiry ->
             if (editing == null) {
                 vm.addIngredient(name, qty, unit, expiry)
@@ -378,7 +557,10 @@ fun StockScreen(
                         deleting = null
                     }
                 ) {
-                    Text("Ya, Hapus", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        "Ya, Hapus",
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
             },
             dismissButton = {
@@ -409,6 +591,8 @@ fun ExpiryScreen(
         }
     }
 
+    val today = todayWib()
+
     PageFrame("Pemantauan Kedaluwarsa", onBack) {
         Text(
             "Daftar bahan dan tanggal kedaluwarsanya.",
@@ -417,42 +601,53 @@ fun ExpiryScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        vm.ingredients
-            .sortedBy { it.expiryDate.orEmpty() }
-            .forEach { item ->
+        if (vm.ingredients.isEmpty()) {
+            EmptyMessage("Belum ada bahan yang tersimpan.")
+        }
 
-                val expiryDate = item.expiryDate.orEmpty()
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 20.dp)
+        ) {
+            items(
+                items = vm.ingredients.sortedBy {
+                    parseExpiryDate(it.expiryDate) ?: LocalDate.MAX
+                },
+                key = { it.id }
+            ) { item ->
+
+                val expiryDate = parseExpiryDate(item.expiryDate)
 
                 val status = when {
-                    expiryDate.isBlank() ->
+                    expiryDate == null ->
                         "Tanggal belum diatur"
 
-                    expiryDate <= "2026-12-05" ->
-                        "Perlu diperiksa"
+                    !expiryDate.isAfter(today) ->
+                        "Sudah kedaluwarsa"
 
-                    expiryDate <= "2026-12-10" ->
-                        "Segera digunakan"
+                    !expiryDate.isAfter(today.plusDays(3)) ->
+                        "Segera kedaluwarsa"
 
                     else ->
-                        "Masih aman"
+                        "Aman"
                 }
 
                 val statusColor = when (status) {
-                    "Masih aman" -> Green
+                    "Aman" -> Green
                     "Tanggal belum diatur" -> Muted
+                    "Sudah kedaluwarsa" -> Color(0xFFC62828)
                     else -> Color(0xFFB56A16)
                 }
 
                 Card(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
                         containerColor = Color.White
                     )
                 ) {
                     Row(
-                        Modifier
+                        modifier = Modifier
                             .fillMaxWidth()
                             .padding(15.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -464,7 +659,7 @@ fun ExpiryScreen(
                         )
 
                         Column(
-                            Modifier
+                            modifier = Modifier
                                 .weight(1f)
                                 .padding(start = 12.dp)
                         ) {
@@ -475,11 +670,7 @@ fun ExpiryScreen(
                             )
 
                             Text(
-                                if (expiryDate.isBlank()) {
-                                    "Kedaluwarsa: Belum diatur"
-                                } else {
-                                    "Kedaluwarsa: $expiryDate"
-                                },
+                                "Kedaluwarsa: ${formatExpiryDate(item.expiryDate)}",
                                 color = Muted,
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -494,6 +685,7 @@ fun ExpiryScreen(
                     }
                 }
             }
+        }
     }
 }
 
@@ -505,7 +697,8 @@ fun ExpiryScreen(
 private fun MealCard(
     meal: Meal,
     vm: SisaBisaViewModel,
-    onDetail: (String) -> Unit
+    onDetail: (String) -> Unit,
+    recommendedMeal: RecommendedMeal? = null
 ) {
     val isFavorite = vm.isFavorite(meal.idMeal)
 
@@ -520,57 +713,108 @@ private fun MealCard(
         ),
         shape = RoundedCornerShape(15.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(12.dp)
         ) {
-            Icon(
-                Icons.Default.Restaurant,
-                contentDescription = null,
-                tint = Green,
-                modifier = Modifier.size(32.dp)
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    meal.strMeal,
-                    color = Ink,
-                    fontWeight = FontWeight.SemiBold
+                AsyncImage(
+                    model = meal.strMealThumb,
+                    contentDescription = meal.strMeal,
+                    modifier = Modifier
+                        .size(92.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop
                 )
 
-                Text(
-                    listOfNotNull(
-                        meal.strCategory,
-                        meal.strArea
-                    ).joinToString(" • "),
-                    color = Muted,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text(
+                        meal.strMeal,
+                        color = Ink,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Text(
+                        listOfNotNull(
+                            meal.strCategory,
+                            meal.strArea
+                        ).joinToString(" • "),
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        vm.toggleFavorite(meal)
+                    }
+                ) {
+                    Icon(
+                        if (isFavorite) {
+                            Icons.Default.Favorite
+                        } else {
+                            Icons.Default.FavoriteBorder
+                        },
+                        contentDescription = "Favorit",
+                        tint = if (isFavorite) {
+                            Color(0xFFE05B67)
+                        } else {
+                            Green
+                        }
+                    )
+                }
             }
 
-            IconButton(
-                onClick = {
-                    vm.toggleFavorite(meal)
-                }
-            ) {
-                Icon(
-                    if (isFavorite) {
-                        Icons.Default.Favorite
-                    } else {
-                        Icons.Default.FavoriteBorder
+            if (recommendedMeal != null) {
+                Spacer(Modifier.height(10.dp))
+
+                HorizontalDivider(
+                    color = Color(0xFFE8EEE8)
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    "Kecocokan bahan: ${recommendedMeal.matchPercentage}%",
+                    color = Green,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                LinearProgressIndicator(
+                    progress = {
+                        (recommendedMeal.matchPercentage / 100f)
+                            .coerceIn(0f, 1f)
                     },
-                    contentDescription = "Favorit",
-                    tint = if (isFavorite) {
-                        Color(0xFFE05B67)
-                    } else {
-                        Green
-                    }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(10.dp)),
+                    color = Green,
+                    trackColor = Color(0xFFE7EEE7)
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    "Bahan tersedia yang cocok:",
+                    color = Ink,
+                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodySmall
+                )
+
+                Text(
+                    recommendedMeal.matchedIngredients.joinToString(", "),
+                    color = Muted,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
@@ -578,7 +822,7 @@ private fun MealCard(
 }
 
 // =====================================================
-// 3. HALAMAN RESEP
+// 3. HALAMAN RESEP - REKOMENDASI BERDASARKAN STOK
 // =====================================================
 
 @Composable
@@ -589,7 +833,7 @@ fun RecipeScreen(
     onDetail: (String) -> Unit
 ) {
     LaunchedEffect(Unit) {
-        vm.loadMeals()
+        vm.loadRecommendedMeals()
         vm.loadFavorites()
     }
 
@@ -607,7 +851,7 @@ fun RecipeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         PageFrame("Resep", onBack) {
             Text(
-                "Temukan ide masakan dari berbagai resep.",
+                "Temukan ide masakan dari bahan yang tersedia di dapurmu.",
                 color = Muted
             )
 
@@ -623,47 +867,77 @@ fun RecipeScreen(
             }
 
             Text(
-                "Rekomendasi Resep",
+                "Rekomendasi Berdasarkan Stok",
                 modifier = Modifier.padding(vertical = 12.dp),
                 color = Ink,
                 fontWeight = FontWeight.Bold
             )
 
             when {
-                vm.isMealLoading && vm.meals.isEmpty() -> {
+                vm.isRecommendationLoading -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(color = Green)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CircularProgressIndicator(color = Green)
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Text(
+                                "Mencocokkan bahan dengan resep...",
+                                color = Muted
+                            )
+                        }
                     }
                 }
 
-                vm.meals.isEmpty() -> {
-                    EmptyMessage(
-                        vm.mealMessage.ifBlank {
-                            "Belum ada resep."
-                        }
-                    )
+                vm.recommendedMeals.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            vm.recommendationMessage.ifBlank {
+                                "Belum ada rekomendasi resep."
+                            },
+                            color = Muted
+                        )
+                    }
                 }
-            }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-                contentPadding = PaddingValues(bottom = 20.dp)
-            ) {
-                items(
-                    items = vm.meals,
-                    key = { it.idMeal }
-                ) { meal ->
-                    MealCard(
-                        meal = meal,
-                        vm = vm,
-                        onDetail = onDetail
+                else -> {
+                    Text(
+                        "${vm.recommendedMeals.size} resep ditemukan berdasarkan stok bahanmu.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
                     )
+
+                    Spacer(Modifier.height(8.dp))
+
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(bottom = 20.dp)
+                    ) {
+                        items(
+                            items = vm.recommendedMeals,
+                            key = { it.meal.idMeal }
+                        ) { recommendation ->
+                            MealCard(
+                                meal = recommendation.meal,
+                                vm = vm,
+                                onDetail = onDetail,
+                                recommendedMeal = recommendation
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -678,7 +952,7 @@ fun RecipeScreen(
 }
 
 // =====================================================
-// 4. PENCARIAN RESEP
+// 4. PENCARIAN RESEP MANUAL
 // =====================================================
 
 @Composable
@@ -843,6 +1117,18 @@ fun RecipeDetailScreen(
                                     meal.strArea
                                 ).joinToString(" • "),
                                 color = Muted
+                            )
+                        }
+
+                        item {
+                            AsyncImage(
+                                model = meal.strMealThumb,
+                                contentDescription = meal.strMeal,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(220.dp)
+                                    .clip(RoundedCornerShape(16.dp)),
+                                contentScale = ContentScale.Crop
                             )
                         }
 
@@ -1066,7 +1352,6 @@ fun FavoritesScreen(
                     items = vm.favoriteRecipes,
                     key = { it.id }
                 ) { favorite ->
-
                     FavoriteCard(
                         favorite = favorite,
                         onClick = {
