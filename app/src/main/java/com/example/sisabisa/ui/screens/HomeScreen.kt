@@ -186,12 +186,5 @@ fun HomeScreen(
             Icons.Default.ShoppingCart,
             onShoppingClick
         )
-
-        Text(
-            "Week 12 • Data demo lokal",
-            color = HomeMuted,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
     }
 }
