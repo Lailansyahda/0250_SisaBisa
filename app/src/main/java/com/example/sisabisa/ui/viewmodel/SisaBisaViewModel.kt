@@ -270,10 +270,14 @@ class SisaBisaViewModel(
     // PENCARIAN RESEP
     // ==========================================
 
+
     fun loadMeals(keyword: String = "chicken") {
         viewModelScope.launch {
             isMealLoading = true
             mealMessage = ""
+
+            // Bersihkan hasil pencarian sebelumnya.
+            meals.clear()
 
             try {
                 val result = mealRepository.searchMeals(keyword)
@@ -284,13 +288,20 @@ class SisaBisaViewModel(
                 if (result.isEmpty()) {
                     mealMessage = "Resep tidak ditemukan."
                 }
+
             } catch (e: Exception) {
-                mealMessage = "Gagal mengambil resep: ${e.message}"
+                // Pastikan hasil lama tidak muncul ketika offline.
+                meals.clear()
+
+                mealMessage =
+                    "Tidak dapat mencari resep. Periksa koneksi internet."
+
             } finally {
                 isMealLoading = false
             }
         }
     }
+
 
     fun searchMeals(keyword: String) {
         if (keyword.isBlank()) {
